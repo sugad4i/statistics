@@ -112,11 +112,12 @@ function loadDraft(eigyoDate) {
   return blank();
 }
 
-let eigyoDate = getEigyoDate();
-let data = loadDraft(eigyoDate);
+let selectedDate = getEigyoDate();
+let manualDate = false;
+let data = loadDraft(selectedDate);
 
 function saveDraft() {
-  try { localStorage.setItem(draftKey(eigyoDate), JSON.stringify(data)); } catch (e) { /* 保存できなくても入力は続行 */ }
+  try { localStorage.setItem(draftKey(selectedDate), JSON.stringify(data)); } catch (e) { /* 保存できなくても入力は続行 */ }
 }
 
 function totals() {
@@ -137,13 +138,18 @@ function currentSlotIndex(now = new Date()) {
   return -1;
 }
 
+function dateLabel(ds) {
+  const d = new Date(ds + 'T00:00:00');
+  return `${d.getMonth() + 1}月${d.getDate()}日（${WD[d.getDay()]}）の営業`;
+}
+
 function renderTarget() {
-  const d = new Date(eigyoDate + 'T00:00:00');
-  const label = `${d.getMonth() + 1}月${d.getDate()}日（${WD[d.getDay()]}）の営業`;
+  const label = dateLabel(selectedDate);
   const now = new Date();
+  const tonight = getEigyoDate(now);
   const offHours = currentSlotIndex(now) === -1 && now.getHours() >= 5 && now.getHours() < 22;
-  if (dateInput.value && dateInput.value !== eigyoDate) {
-    targetEl.textContent = `保存先は ${label} です（日付欄とは違います）`;
+  if (selectedDate !== tonight) {
+    targetEl.textContent = `保存先： ${label}（今夜の営業日 ${dateLabel(tonight)} ではありません）`;
     targetEl.className = 'warn';
   } else if (offHours) {
     targetEl.textContent = `営業時間外です。保存先は ${label} になります`;
@@ -224,15 +230,21 @@ async function outputSlot(i) {
   const outSingle = String(num(data[i].out)).padStart(2, ' ');
   const inTotalStr = String(inTotalLocal).padStart(3, ' ');
   const outTotalStr = String(outTotalLocal).padStart(3, ' ');
-  const formattedDate = eigyoDate.replace(/-/g, '/');
+  const formattedDate = selectedDate.replace(/-/g, '/');
   const text = `${formattedDate}\n${timeSlots[i]}\nin  ${inSingle}人 計${inTotalStr}人\nout ${outSingle}人 計${outTotalStr}人\n滞在率${stayRateLocal}%`;
   outputDiv.textContent = text;
   copyText(text);
 
+  // 今夜の営業日でない日に保存するときは確認する（過去日の修正用）
+  if (selectedDate !== getEigyoDate()) {
+    const okDate = confirm(`${dateLabel(selectedDate)} の記録に保存します。今夜の営業日ではありません。よろしいですか？`);
+    if (!okDate) { statusEl.textContent = '保存していません'; statusEl.style.color = '#b45309'; return; }
+  }
+
   // 上書き事故防止: クラウド側の合計が今の入力より多ければ確認する
   const payload = data.map(d => ({ in: num(d.in), out: num(d.out) }));
   try {
-    const snap = await db.ref('entrance/' + eigyoDate).get();
+    const snap = await db.ref('entrance/' + selectedDate).get();
     if (snap.exists() && Array.isArray(snap.val())) {
       const dbIn = snap.val().reduce((a, d) => a + num(d && d.in), 0);
       const myIn = totals().inTotal;
@@ -244,7 +256,7 @@ async function outputSlot(i) {
   } catch (e) { /* 確認できなくても保存自体は試みる */ }
 
   statusEl.textContent = '保存中…'; statusEl.style.color = '#555';
-  db.ref('entrance/' + eigyoDate).set(payload)
+  db.ref('entrance/' + selectedDate).set(payload)
     .then(() => { const t = new Date(); statusEl.textContent = '保存しました ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); statusEl.style.color = '#15803d'; })
     .catch(e => { statusEl.textContent = '保存失敗: ' + e.message; statusEl.style.color = '#c00'; });
 }
@@ -266,28 +278,34 @@ function copyText(text) {
 }
 
 function resetData() {
-  if (confirm('新しい営業日のデータを入力しますか？\n（この端末の下書きを消します。クラウドの記録は消えません）')) {
-    try { localStorage.removeItem(draftKey(eigyoDate)); localStorage.removeItem('entranceData'); } catch (e) {}
+  if (confirm('新しい営業日のデータを入力しますか？\n（今夜の営業日に戻して、この端末の下書きを消します。クラウドの記録は消えません）')) {
+    manualDate = false;
+    selectedDate = getEigyoDate();
+    try { localStorage.removeItem(draftKey(selectedDate)); localStorage.removeItem('entranceData'); } catch (e) {}
     data = blank();
-    eigyoDate = getEigyoDate();
-    dateInput.value = eigyoDate;
+    dateInput.value = selectedDate;
     renderTarget();
     renderTable();
     outputDiv.textContent = '';
-    statusEl.textContent = 'リセットしました';
+    statusEl.textContent = 'リセットしました（保存するまでクラウドは変わりません）';
     statusEl.style.color = '#555';
   }
 }
 
-dateInput.addEventListener('change', renderTarget);
+dateInput.addEventListener('change', () => {
+  if (!dateInput.value) { dateInput.value = selectedDate; return; }
+  manualDate = true;
+  selectedDate = dateInput.value;
+  loadForDate(selectedDate);
+});
 
-// 開いたときにクラウドの記録を読み込む（別の端末で入れた分も引き継げる）
-async function init() {
-  dateInput.value = eigyoDate;
+// 選んだ日の記録を読み込む（下書きとクラウドの新しい方を使う）
+async function loadForDate(date) {
+  data = loadDraft(date);
   renderTarget();
   renderTable();
   try {
-    const snap = await db.ref('entrance/' + eigyoDate).get();
+    const snap = await db.ref('entrance/' + date).get();
     if (snap.exists() && Array.isArray(snap.val())) {
       const dbData = timeSlots.map((_, i) => ({ in: num(snap.val()[i] && snap.val()[i].in) || '', out: num(snap.val()[i] && snap.val()[i].out) || '' }));
       const dbIn = dbData.reduce((a, d) => a + num(d.in), 0);
@@ -309,15 +327,15 @@ async function init() {
   }
 }
 
-init();
-// 1分ごとに表示を整える。入力中は表を作り直さない（入力位置がずれるため）
+dateInput.value = selectedDate;
+loadForDate(selectedDate);
+// 1分ごとに表示を整える。日付を手で変えていないときだけ営業日の切り替わりに追従する
 setInterval(() => {
   const nowEigyo = getEigyoDate();
-  if (nowEigyo !== eigyoDate) {
-    eigyoDate = nowEigyo;
-    data = loadDraft(eigyoDate);
-    dateInput.value = eigyoDate;
-    init();
+  if (!manualDate && nowEigyo !== selectedDate) {
+    selectedDate = nowEigyo;
+    dateInput.value = selectedDate;
+    loadForDate(selectedDate);
     return;
   }
   renderTarget();
