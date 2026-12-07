@@ -1,171 +1,132 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <title>ゲスト数集計</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      padding: 2rem;
-      background: #f7f7f7;
-    }
-    h1, h2 {
-      text-align: center;
-    }
-    table {
-      width: 80%;
-      margin: 1rem auto;
-      border-collapse: collapse;
-      background-color: #fff;
-    }
-    th, td {
-      border: 1px solid #ccc;
-      padding: 0.5rem 1rem;
-      text-align: center;
-    }
-    th {
-      background-color: #eee;
-    }
-    .filters {
-      text-align: center;
-      margin-bottom: 2rem;
-    }
-  </style>
-  <script type="module">
-    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-    import { getDatabase, ref, get } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+<meta charset="UTF-8">
+<title>ゲスト数集計</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="site.css">
+<script type="module">
+import { db, ref, get } from './firebase-config.js';
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyDSZohtnPXem6m7f6A63KjXTQMUUFNk0Cg",
-      authDomain: "ghost-entrance.firebaseapp.com",
-      databaseURL: "https://ghost-entrance-default-rtdb.firebaseio.com",
-      projectId: "ghost-entrance",
-      storageBucket: "ghost-entrance.appspot.com",
-      messagingSenderId: "977704976997",
-      appId: "1:977704976997:web:48497f9420c62920757c8c"
-    };
+const djAliases = {
+  "リョウタ": "リョータ",
+  "ショウタ": "ショータ",
+  "N.kohkey": "n.kohkey",
+  "n.kohkey": "n.kohkey"
+};
+const normalizeDJName = name => djAliases[name] || name;
 
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
+let rawData = [];
 
-    let rawData = [];
+function renderTable(tbodyId, rows) {
+  const tbody = document.getElementById(tbodyId);
+  tbody.textContent = '';
+  if (!rows.length) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 3;
+    td.textContent = 'この期間の記録がありません';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  rows.forEach((row, i) => {
+    const tr = document.createElement('tr');
+    [i + 1, row.dj, row.avg, row.days].forEach(v => {
+      const td = document.createElement('td');
+      td.textContent = v;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+}
 
-    // 表記ゆれを統一するマップ
-    const djAliases = {
-      "リョウタ": "リョータ",
-      "ショウタ": "ショータ",
-      "N.kohkey": "n.kohkey",
-      "n.kohkey": "n.kohkey"
-    };
+function calculateRankings(filteredData) {
+  const grouped = {};
+  filteredData.forEach(entry => {
+    const { dj, guest, free, date } = entry;
+    if (!grouped[dj]) grouped[dj] = { guest: 0, free: 0, dates: new Set() };
+    grouped[dj].guest += guest;
+    grouped[dj].free += free;
+    grouped[dj].dates.add(date);
+  });
+  const guestRanking = [], totalRanking = [];
+  for (const dj in grouped) {
+    const days = grouped[dj].dates.size;
+    guestRanking.push({ dj, avg: +(grouped[dj].guest / days).toFixed(2), days });
+    totalRanking.push({ dj, avg: +((grouped[dj].guest + grouped[dj].free) / days).toFixed(2), days });
+  }
+  guestRanking.sort((a, b) => b.avg - a.avg);
+  totalRanking.sort((a, b) => b.avg - a.avg);
+  return { guestRanking, totalRanking };
+}
 
-    function normalizeDJName(name) {
-      return djAliases[name] || name;
-    }
+function applyFilter() {
+  const start = document.getElementById('startDate').value;
+  const end = document.getElementById('endDate').value;
+  const filtered = rawData.filter(e => (!start || e.date >= start) && (!end || e.date <= end));
+  const { guestRanking, totalRanking } = calculateRankings(filtered);
+  renderTable('guestRankBody', guestRanking);
+  renderTable('totalRankBody', totalRanking);
+}
 
-    async function fetchData() {
-      const snapshot = await get(ref(db, 'dj_summary'));
-      if (!snapshot.exists()) return;
-      const data = snapshot.val();
-      rawData = [];
-
-      for (const date in data) {
-        for (const dj in data[date]) {
-          const normalized = normalizeDJName(dj);
-          const guest = data[date][dj]?.guest || 0;
-          const free = data[date][dj]?.free || 0;
-          rawData.push({ date, dj: normalized, guest, free });
-        }
+async function fetchData() {
+  const status = document.getElementById('status');
+  try {
+    const snapshot = await get(ref(db, 'dj_summary'));
+    if (!snapshot.exists()) { status.textContent = '記録がまだありません。'; return; }
+    const data = snapshot.val();
+    rawData = [];
+    for (const date in data) {
+      for (const dj in data[date]) {
+        rawData.push({
+          date,
+          dj: normalizeDJName(dj),
+          guest: Number(data[date][dj]?.guest) || 0,
+          free: Number(data[date][dj]?.free) || 0
+        });
       }
-      applyFilter();
     }
+    const dates = [...new Set(rawData.map(r => r.date))].sort();
+    status.textContent = `記録は ${dates[0]} 〜 ${dates[dates.length - 1]} の ${dates.length}日分です。`;
+    applyFilter();
+  } catch (e) {
+    status.className = 'msg ng';
+    status.textContent = '読み込みに失敗しました: ' + e.message;
+  }
+}
 
-    function calculateRankings(filteredData) {
-      const grouped = {};
-
-      filteredData.forEach(entry => {
-        const { dj, guest, free, date } = entry;
-        if (!grouped[dj]) grouped[dj] = { guest: 0, free: 0, dates: new Set() };
-        grouped[dj].guest += guest;
-        grouped[dj].free += free;
-        grouped[dj].dates.add(date);
-      });
-
-      const guestRanking = [];
-      const totalRanking = [];
-
-      for (const dj in grouped) {
-        const days = grouped[dj].dates.size;
-        guestRanking.push({ dj, avg: +(grouped[dj].guest / days).toFixed(2), days });
-        totalRanking.push({ dj, avg: +((grouped[dj].guest + grouped[dj].free) / days).toFixed(2), days });
-      }
-
-      guestRanking.sort((a, b) => b.avg - a.avg);
-      totalRanking.sort((a, b) => b.avg - a.avg);
-
-      return { guestRanking, totalRanking };
-    }
-
-    function renderTables(guestRanking, totalRanking) {
-      const guestTbody = document.getElementById("guestRankBody");
-      const totalTbody = document.getElementById("totalRankBody");
-      guestTbody.innerHTML = "";
-      totalTbody.innerHTML = "";
-
-      guestRanking.forEach(row => {
-        guestTbody.innerHTML += `<tr><td>${row.dj}</td><td>${row.avg}</td><td>${row.days}</td></tr>`;
-      });
-
-      totalRanking.forEach(row => {
-        totalTbody.innerHTML += `<tr><td>${row.dj}</td><td>${row.avg}</td><td>${row.days}</td></tr>`;
-      });
-    }
-
-    window.applyFilter = function() {
-      const start = document.getElementById("startDate").value;
-      const end = document.getElementById("endDate").value;
-
-      const filtered = rawData.filter(entry => {
-        return (!start || entry.date >= start) && (!end || entry.date <= end);
-      });
-
-      const { guestRanking, totalRanking } = calculateRankings(filtered);
-      renderTables(guestRanking, totalRanking);
-    }
-
-    window.addEventListener("DOMContentLoaded", fetchData);
-  </script>
+document.getElementById('applyBtn').addEventListener('click', applyFilter);
+fetchData();
+</script>
 </head>
 <body>
-  <h1>ゲスト数集計</h1>
-
-  <div class="filters">
-    <label>開始日: <input type="date" id="startDate"></label>
-    <label>終了日: <input type="date" id="endDate"></label>
-    <button onclick="applyFilter()">フィルター適用</button>
-  </div>
-
-  <h2>1日あたりのゲスト人数ランキング</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>名前</th>
-        <th>1日平均ゲスト数</th>
-        <th>出勤日数</th>
-      </tr>
-    </thead>
-    <tbody id="guestRankBody"></tbody>
-  </table>
-
-  <h2>1日あたりのゲスト+フリー人数ランキング</h2>
-  <table>
-    <thead>
-      <tr>
-        <th>名前</th>
-        <th>1日平均ゲスト+フリー数</th>
-        <th>出勤日数</th>
-      </tr>
-    </thead>
-    <tbody id="totalRankBody"></tbody>
-  </table>
+<a class="back" href="index.html">← トップへ</a>
+<header class="site"><div class="t">ゲスト数集計</div></header>
+<main class="site">
+  <section class="card">
+    <div class="desc">DJごとの「1日あたり何人呼べているか」のランキングです。</div>
+    <p>
+      <label>開始日 <input type="date" id="startDate"></label>
+      <label>終了日 <input type="date" id="endDate"></label>
+      <button class="primary" id="applyBtn">絞り込む</button>
+    </p>
+    <div id="status" class="note">読み込み中…</div>
+  </section>
+  <section class="card">
+    <h2 class="site">1日あたりのゲスト人数</h2>
+    <div class="scroll"><table class="site">
+      <thead><tr><th>順位</th><th>名前</th><th>1日平均ゲスト数</th><th>出勤日数</th></tr></thead>
+      <tbody id="guestRankBody"></tbody>
+    </table></div>
+  </section>
+  <section class="card">
+    <h2 class="site">1日あたりのゲスト＋フリー人数</h2>
+    <div class="scroll"><table class="site">
+      <thead><tr><th>順位</th><th>名前</th><th>1日平均ゲスト+フリー数</th><th>出勤日数</th></tr></thead>
+      <tbody id="totalRankBody"></tbody>
+    </table></div>
+  </section>
+</main>
 </body>
 </html>

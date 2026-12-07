@@ -1,84 +1,95 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <title>名前別 出数合計 集計ツール</title>
+<meta charset="UTF-8">
+<title>CSV出数集計</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
-  <h1>名前別 出数合計 集計</h1>
-  <input type="file" id="csvInput" multiple accept=".csv" />
-  <button onclick="processCSV()">集計開始</button>
-  <pre id="result"></pre>
+<a class="back" href="index.html">← トップへ</a>
+<header class="site"><div class="t">CSV出数集計</div></header>
+<main class="site">
+  <section class="card">
+    <div class="desc">レジのCSV（「メニュー名」と「出数合計」の列があるもの）を選ぶと、名前別に出数を合計します。複数ファイルもまとめて集計できます。</div>
+    <p><input type="file" id="csvInput" multiple accept=".csv"></p>
+    <p>
+      <button class="primary" id="runBtn">集計する</button>
+      <button class="primary" id="copyBtn">結果をコピー</button>
+    </p>
+    <div id="msg" class="msg"></div>
+    <div class="scroll" style="margin-top:10px"><table class="site" id="resultTable"></table></div>
+  </section>
+</main>
+<script>
+const targetNames = [
+  "AR", "TAISHI", "JUS", "FreshNess-Cut", "Tomsaurus", "WANNABE", "KORIN", "GATO", "B=BALL",
+  "MINAMI", "REX", "TACT", "MITSURU", "KANAME",
+  "タクミ", "ショウタ", "ニア", "N.kohkey", "サワディー", "シンヤ", "ジュリアン",
+  "sho", "shota", "ケイヤ", "マサキ", "Tomoyo", "Kiii", "Vincent", "fullphilz",
+  "コウキ", "ユウスケ", "ユウスケ（若い方）", "リョウタ"
+];
 
-  <script>
-    const targetNames = [
-      "AR", "TAISHI", "JUS", "FreshNess-Cut", "Tomsaurus", "WANNABE", "KORIN", "GATO", "B=BALL",
-      "MINAMI", "REX", "TACT", "MITSURU", "KANAME",
-      "タクミ", "ショウタ", "ニア", "N.kohkey", "サワディー", "シンヤ", "ジュリアン",
-      "sho", "shota", "ケイヤ", "マサキ", "Tomoyo", "Kiii", "Vincent", "fullphilz",
-      "コウキ", "ユウスケ", "ユウスケ（若い方）", "リョウタ"
-    ];
+let lastText = '';
 
-    function processCSV() {
-      const input = document.getElementById('csvInput');
-      const result = document.getElementById('result');
-      const totals = {};
-      targetNames.forEach(name => totals[name] = 0);
+function showTotals(totals, warnings) {
+  const table = document.getElementById('resultTable');
+  table.textContent = '';
+  const rows = Object.entries(totals).filter(([, c]) => c > 0).sort((a, b) => b[1] - a[1]);
+  const head = document.createElement('tr');
+  ['名前', '出数合計'].forEach(t => { const th = document.createElement('th'); th.textContent = t; head.appendChild(th); });
+  table.appendChild(head);
+  rows.forEach(([name, count]) => {
+    const tr = document.createElement('tr');
+    [name, count].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+    table.appendChild(tr);
+  });
+  lastText = rows.map(([n, c]) => `${n}: ${c}`).join('\n');
+  const msg = document.getElementById('msg');
+  msg.className = 'msg' + (warnings.length ? ' ng' : ' ok');
+  msg.textContent = (rows.length ? '集計しました。' : '該当データがありませんでした。') + (warnings.length ? ' ' + warnings.join(' ') : '');
+}
 
-      if (!input.files.length) {
-        result.textContent = "CSVファイルを選択してください。";
-        return;
+document.getElementById('runBtn').addEventListener('click', () => {
+  const input = document.getElementById('csvInput');
+  const msg = document.getElementById('msg');
+  if (!input.files.length) { msg.className = 'msg ng'; msg.textContent = 'CSVファイルを選択してください。'; return; }
+  const totals = {};
+  targetNames.forEach(n => totals[n] = 0);
+  const warnings = [];
+  const files = Array.from(input.files);
+  let done = 0;
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const lines = e.target.result.split(/\r?\n/).filter(l => l.trim() !== '');
+      const headers = lines.length ? lines[0].split(',') : [];
+      const menuIndex = headers.findIndex(h => h.includes('メニュー名'));
+      const countIndex = headers.findIndex(h => h.includes('出数合計'));
+      if (menuIndex === -1 || countIndex === -1) {
+        warnings.push(`「${file.name}」に必要な列が見つかりません。`);
+      } else {
+        for (let i = 1; i < lines.length; i++) {
+          const row = lines[i].split(',');
+          if (row.length <= Math.max(menuIndex, countIndex)) continue;
+          const menu = row[menuIndex];
+          const count = parseInt(String(row[countIndex]).replace(/[^\d]/g, '')) || 0;
+          targetNames.forEach(name => { if (menu && menu.includes(name)) totals[name] += count; });
+        }
       }
+      if (++done === files.length) showTotals(totals, warnings);
+    };
+    reader.onerror = () => { warnings.push(`「${file.name}」を読めませんでした。`); if (++done === files.length) showTotals(totals, warnings); };
+    reader.readAsText(file);
+  });
+});
 
-      const files = Array.from(input.files);
-      let filesProcessed = 0;
-
-      files.forEach(file => {
-        const reader = new FileReader();
-        reader.onload = e => {
-          const text = e.target.result;
-          const lines = text.split(/\r?\n/).filter(l => l.trim() !== "");
-          const headers = lines[0].split(',');
-
-          const menuIndex = headers.findIndex(h => h.includes("メニュー名"));
-          const countIndex = headers.findIndex(h => h.includes("出数合計"));
-
-          if (menuIndex === -1 || countIndex === -1) {
-            result.textContent += `ファイル「${file.name}」に必要な列が見つかりません。\n`;
-            filesProcessed++;
-            if (filesProcessed === files.length) showTotals(result, totals);
-            return;
-          }
-
-          for (let i = 1; i < lines.length; i++) {
-            const row = lines[i].split(',');
-            if (row.length <= Math.max(menuIndex, countIndex)) continue;
-
-            const menu = row[menuIndex];
-            const raw = row[countIndex];
-            const count = parseInt(raw.replace(/[^\d]/g, '')) || 0;
-
-            targetNames.forEach(name => {
-              if (menu && menu.includes(name)) {
-                totals[name] += count;
-              }
-            });
-          }
-
-          filesProcessed++;
-          if (filesProcessed === files.length) showTotals(result, totals);
-        };
-        reader.readAsText(file);
-      });
-    }
-
-    function showTotals(resultElement, totals) {
-      const output = Object.entries(totals)
-        .filter(([_, count]) => count > 0)
-        .map(([name, count]) => `${name}: ${count}`)
-        .join('\n');
-      resultElement.textContent = output || "該当データがありませんでした。";
-    }
-  </script>
+document.getElementById('copyBtn').addEventListener('click', async () => {
+  const msg = document.getElementById('msg');
+  if (!lastText) { msg.className = 'msg ng'; msg.textContent = '先に集計してください。'; return; }
+  try { await navigator.clipboard.writeText(lastText); msg.className = 'msg ok'; msg.textContent = 'コピーしました。'; }
+  catch { msg.className = 'msg ng'; msg.textContent = 'コピーに失敗しました。表を選択してコピーしてください。'; }
+});
+</script>
 </body>
 </html>
