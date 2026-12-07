@@ -5,25 +5,26 @@
   <title>エントランス集計ツール</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <style>
-    body { font-family: 'Noto Sans JP', sans-serif; margin: 0; background-color: #fafafa; }
-    header { background: #eee; padding: 10px 20px; font-size: 20px; font-weight: bold; text-align: center; }
-    .page-title { display: flex; justify-content: space-between; align-items: center; margin: 20px; }
-    .title-left { font-size: 20px; font-weight: bold; }
-    .title-right { font-size: 12px; color: #666; }
-    .date-container { text-align: center; margin-bottom: 10px; }
-    .date-container input { font-size: 16px; padding: 4px 8px; border-radius: 4px; border: 1px solid #ccc; }
-    .table-header { display: flex; justify-content: flex-end; align-items: center; margin: 0 20px 10px; }
-    .table-header button, button { background-color: #007bff; color: white; border: none; border-radius: 6px; padding: 6px 12px; font-size: 14px; cursor: pointer; }
-    button:hover { background-color: #0056b3; }
-    table { width: 95%; border-collapse: collapse; margin: 0 auto; box-shadow: 0 2px 8px rgba(0,0,0,0.1); background-color: white; border-radius: 8px; overflow: hidden; }
-    thead { background-color: #f2f2f2; }
-    th, td { border: 1px solid #ccc; padding: 10px; text-align: center; }
-    input[type='number'] { width: 60px; text-align: center; font-size: 16px; padding: 4px; border-radius: 4px; border: 1px solid #ccc; }
-    .fixed { background-color: #e9f5ff; }
-    #output-area { margin: 30px 20px 0; text-align: center; }
-    #output { margin-top: 10px; padding: 10px; border: 1px solid #ccc; min-height: 80px; white-space: pre-wrap; background: #f9f9f9; font-family: monospace; font-size: 16px; border-radius: 6px; text-align: left; }
-    main { padding-bottom: 40px; }
-  </style>
+body { font-family: 'Hiragino Sans','Noto Sans JP', sans-serif; margin: 0; background: #f1f5f9; color: #0f172a; font-size: 17px; }
+header { background: linear-gradient(135deg,#1d4ed8,#7c3aed); color: #fff; padding: 20px 16px; font-size: 24px; font-weight: 900; text-align: center; letter-spacing: 1px; }
+.page-title { display: flex; justify-content: space-between; align-items: center; margin: 20px; }
+.title-left { font-size: 20px; font-weight: bold; }
+.title-right { font-size: 12px; color: #666; }
+.date-container { text-align: center; margin: 16px 10px 12px; font-weight: 800; }
+.date-container input { font-size: 16px; padding: 9px; border-radius: 10px; border: 2px solid #cbd5e1; }
+.table-header { display: flex; justify-content: flex-end; align-items: center; margin: 0 12px 10px; }
+.table-header button, button { background: #2563eb; color: #fff; border: none; border-radius: 10px; padding: 10px 16px; font-size: 15px; font-weight: 800; cursor: pointer; min-height: 44px; }
+button:hover { background: #1d4ed8; }
+table { width: calc(100% - 24px); border-collapse: collapse; margin: 0 auto; box-shadow: 0 4px 18px rgba(15,23,42,.08); background: #fff; border-radius: 14px; overflow: hidden; }
+thead { background: #e0e7ff; }
+th, td { border: 1px solid #e2e8f0; padding: 9px 6px; text-align: center; }
+input[type='number'] { width: 64px; text-align: center; font-size: 16px; padding: 8px 4px; border-radius: 10px; border: 2px solid #cbd5e1; }
+.fixed { background: #eff6ff; font-weight: 800; }
+#output-area { margin: 22px 12px 0; }
+#output { margin-top: 10px; padding: 12px; border: 2px solid #e2e8f0; min-height: 80px; white-space: pre-wrap; background: #fff; font-size: 15px; border-radius: 12px; text-align: left; }
+main { padding-bottom: 48px; }
+a.back { display: inline-block; margin: 12px; font-weight: 800; color: #1d4ed8; text-decoration: none; font-size: 15px; }
+</style>
 
   <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
@@ -45,6 +46,7 @@
   <link rel="manifest" href="manifest-entrance.json">
 </head>
 <body>
+<a class="back" href="index.html">← トップへ</a>
 
 <header>エントランス集計ツール</header>
 

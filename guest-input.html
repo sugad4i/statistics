@@ -1,39 +1,80 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <title>ゲスト集計フォーム</title>
+<meta charset="UTF-8">
+<title>ゲスト集計フォーム</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
-  <h1>ゲスト集計</h1>
-  <label>日付: <input type="date" id="date" /></label><br><br>
-  <textarea id="djText" rows="15" cols="60" placeholder="TOMSAURUS 2\n(ゲスト2 フリー0)\n..."></textarea><br><br>
-  <button id="submitBtn">送信</button>
+<a class="back" href="index.html">← トップへ</a>
+<header class="site"><div class="t">ゲスト集計</div></header>
+<main class="site">
+  <section class="card">
+    <div class="desc">キャッシャーのコピー結果などを貼り付けて保存します。保存すると、その日の記録を上書きします。</div>
+    <p><label>日付 <input type="date" id="date"></label></p>
+    <p><textarea id="djText" rows="12" style="width:100%" placeholder="TOMSAURUS 2&#10;(ゲスト2 フリー0)&#10;..."></textarea></p>
+    <p>
+      <button class="primary" id="previewBtn">内容を確認</button>
+      <button class="primary" id="submitBtn">保存する</button>
+    </p>
+    <div id="preview" class="scroll"></div>
+    <div id="msg" class="msg"></div>
+  </section>
+</main>
+<script type="module">
+import { db, ref, set } from './firebase-config.js';
+import { parseDJs } from './parseDJs.js';
 
-  <!-- モジュールとして読み込み -->
-  <script type="module">
-    import { db, ref, set } from './firebase-config.js';
-    import { parseDJs } from './parseDJs.js';
+const dateEl = document.getElementById('date');
+const textEl = document.getElementById('djText');
+const msgEl = document.getElementById('msg');
+const previewEl = document.getElementById('preview');
 
-    document.getElementById('submitBtn').addEventListener('click', async () => {
-      const date = document.getElementById('date').value;
-      const text = document.getElementById('djText').value;
+const pad = n => String(n).padStart(2, '0');
+const now = new Date();
+dateEl.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
-      if (!date || !text) {
-        alert('日付とテキストを入力してください');
-        return;
-      }
+function showPreview() {
+  const parsed = parseDJs(textEl.value);
+  const names = Object.keys(parsed);
+  previewEl.textContent = '';
+  if (!names.length) {
+    previewEl.textContent = '読み取れる行がありませんでした。「名前」「(ゲスト◯ フリー◯)」の形になっているか確認してください。';
+    return parsed;
+  }
+  const table = document.createElement('table');
+  table.className = 'site';
+  const head = document.createElement('tr');
+  ['名前', 'ゲスト', 'フリー'].forEach(t => { const th = document.createElement('th'); th.textContent = t; head.appendChild(th); });
+  table.appendChild(head);
+  names.forEach(name => {
+    const tr = document.createElement('tr');
+    [name, parsed[name].guest ?? 0, parsed[name].free ?? 0].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+    table.appendChild(tr);
+  });
+  previewEl.appendChild(table);
+  return parsed;
+}
 
-      const parsed = parseDJs(text);  // guestとfreeのみ
-      const path = `dj_summary/${date}`;
+document.getElementById('previewBtn').addEventListener('click', () => { msgEl.textContent = ''; showPreview(); });
 
-      try {
-        await set(ref(db, path), parsed);
-        alert('Firebaseに保存しました！');
-      } catch (e) {
-        alert('保存失敗: ' + e.message);
-      }
-    });
-  </script>
+document.getElementById('submitBtn').addEventListener('click', async () => {
+  const date = dateEl.value;
+  if (!date || !textEl.value.trim()) { msgEl.className = 'msg ng'; msgEl.textContent = '日付とテキストを入力してください。'; return; }
+  const parsed = showPreview();
+  const count = Object.keys(parsed).length;
+  if (!count) { msgEl.className = 'msg ng'; msgEl.textContent = '読み取れる行がないため保存しませんでした。'; return; }
+  if (!confirm(`${date} のゲスト集計（${count}人分）を保存します。同じ日の記録があれば上書きします。よろしいですか？`)) return;
+  try {
+    await set(ref(db, `dj_summary/${date}`), parsed);
+    msgEl.className = 'msg ok';
+    msgEl.textContent = `保存しました（${date}、${count}人分）。`;
+  } catch (e) {
+    msgEl.className = 'msg ng';
+    msgEl.textContent = '保存失敗: ' + e.message;
+  }
+});
+</script>
 </body>
 </html>

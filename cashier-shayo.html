@@ -133,9 +133,12 @@
       h2 { font-size: 18px; }
       h3 { font-size: 15px; }
     }
+      select, input[type='text'] { font-size: 16px; padding: 8px; min-height: 44px; }
+    button { min-height: 48px; font-size: 16px; }
   </style>
 </head>
 <body>
+  <p style="margin:12px"><a href="cashier-calculate.html" style="font-weight:800;color:#1d4ed8;text-decoration:none">← キャッシャーまとめへ</a></p>
   <header>SHAYO</header>
   <main>
     <h2>イベント集計入力フォーム</h2>
@@ -179,17 +182,12 @@
   <script>
     // プルダウン生成（0～1000まで、初期値は全て0）
     function setSelectOptions(ids) {
+      const opts = Array.from({length: 1001}, (_, n) => `<option value="${n}">${n}</option>`).join('');
       ids.forEach(id => {
         const select = document.getElementById(id);
         if (!select) return;
-        select.innerHTML = '';
-        for(let n=0; n<=1000; n++) {
-          const opt = document.createElement('option');
-          opt.value = n;
-          opt.textContent = n;
-          if (n === 0) opt.selected = true;
-          select.appendChild(opt);
-        }
+        select.innerHTML = opts;
+        select.value = '0';
       });
     }
 
@@ -313,7 +311,12 @@ Lisa ${get('lisaGuest') + get('lisaFree')}
 `;
 
       document.getElementById('resultArea').value = result;
-      navigator.clipboard.writeText(result);
+      const done = () => { const b = document.querySelector('button[onclick="copyResult()"]'); if (b) { const t = b.textContent; b.textContent = 'コピーしました'; setTimeout(() => b.textContent = t, 1500); } };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(result).then(done).catch(() => { const ta = document.getElementById('resultArea'); ta.select(); document.execCommand('copy'); done(); });
+      } else {
+        const ta = document.getElementById('resultArea'); ta.select(); document.execCommand('copy'); done();
+      }
     }
   </script>
 </body>

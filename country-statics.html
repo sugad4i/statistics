@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <title>国別来場者入力</title>
+  <title>国別統計</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
   <style>
     body { font-family: 'Noto Sans JP', sans-serif; background: #f4f8fb; margin: 0; }
@@ -237,6 +237,7 @@
   <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
 </head>
 <body>
+  <p style="margin:12px"><a href="index.html" style="font-weight:800;color:#1d4ed8;text-decoration:none">← トップへ</a></p>
   <header>国別来場者入力</header>
   <div class="container">
     <div class="left-list">
@@ -603,11 +604,10 @@ function copyDailyRanking() {
       })
       .sort((a, b) => b.count - a.count);
 
-    let total = 0;
+    const total = ranking.reduce((a, r) => a + r.count, 0);
     let text = `【指定日の国別ランキング】${date}\n\n`;
     ranking.forEach((r, i) => {
-      total += r.count;
-      const percent = ((r.count / total) * 100).toFixed(0);
+      const percent = total ? ((r.count / total) * 100).toFixed(0) : 0;
       text += `${i + 1}位\t${r.name}\t${r.count}人(${percent}%)\n`;
     });
     text += `\n合計: ${total}人（${ranking.length}カ国）\n`;

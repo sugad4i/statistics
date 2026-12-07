@@ -4,7 +4,7 @@
     "start_url": "./country-statics.html",
     "display": "standalone",
     "background_color": "#f4f8fb",
-    "theme_color": "#3b82f6",
+    "theme_color": "#2563eb",
     "icons": [
       {
         "src": "country-statics-thumb.png",

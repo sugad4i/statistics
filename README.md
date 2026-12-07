@@ -15,6 +15,13 @@ Firebaseを利用してリアルタイムでデータ保存・集計ができ、
 ├── country.html                    ... 国別来場者入力ページ
 ├── country-statics.html            ... 国別統計ページ
 ├── cashier.html                    ... キャッシャー（会計）集計ページ
+├── cashier-calculate.html          ... キャッシャー集計まとめ（曜日別ページへのリンク集）
+├── cashier-*.html                  ... 曜日別キャッシャー集計（SHAYO/Argo/loyal/ENCORE/WAYUP）
+├── guest-input.html                ... ゲスト集計フォーム（dj_summaryへ保存）
+├── guest-ranking.html              ... ゲスト数集計（DJ別ランキング）
+├── guest.html                      ... CSV出数集計
+├── site.css                        ... 共通スタイル
+├── firebase-config.js / parseDJs.js ... ゲスト集計用の共通モジュール
 ├── manifest-entrance.json          ... entrance.html 用PWA設定
 ├── manifest-entrance-statics.json  ... entrance-statics.html 用PWA設定
 ├── manifest-country.json           ... country.html 用PWA設定
