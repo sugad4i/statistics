@@ -1,6 +1,6 @@
-# 統計ダッシュボード（エントランス・国別・キャッシャー記録アプリ）
+# 統計ダッシュボード（エントランス・国別記録アプリ）
 
-このプロジェクトは、エントランス来場者・国別来場者・キャッシャー（会計）データの記録・統計を行うWebアプリです。  
+このプロジェクトは、エントランス来場者・国別来場者データの記録・統計を行うWebアプリです。  
 Firebaseを利用してリアルタイムでデータ保存・集計ができ、各ページはPWA（ホーム画面追加対応）です。
 
 ---
@@ -14,24 +14,15 @@ Firebaseを利用してリアルタイムでデータ保存・集計ができ、
 ├── entrance-statics.html           ... エントランス統計ページ
 ├── country.html                    ... 国別来場者入力ページ
 ├── country-statics.html            ... 国別統計ページ
-├── cashier.html                    ... キャッシャー（会計）集計ページ
-├── cashier-calculate.html          ... キャッシャー集計まとめ（曜日別ページへのリンク集）
-├── cashier-*.html                  ... 曜日別キャッシャー集計（SHAYO/Argo/loyal/ENCORE/WAYUP）
-├── guest-input.html                ... ゲスト集計フォーム（dj_summaryへ保存）
-├── guest-ranking.html              ... ゲスト数集計（DJ別ランキング）
-├── guest.html                      ... CSV出数集計
 ├── site.css                        ... 共通スタイル
-├── firebase-config.js / parseDJs.js ... ゲスト集計用の共通モジュール
 ├── manifest-entrance.json          ... entrance.html 用PWA設定
 ├── manifest-entrance-statics.json  ... entrance-statics.html 用PWA設定
 ├── manifest-country.json           ... country.html 用PWA設定
 ├── manifest-country-statics.json   ... country-statics.html 用PWA設定
-├── manifest-cashier.json           ... cashier.html 用PWA設定
 ├── entrance-thumb.png              ... エントランス入力アイコン
 ├── entrance-statics-thumb.png      ... エントランス統計アイコン
 ├── country-thumb.png               ... 国別入力アイコン
 ├── country-statics-thumb.png       ... 国別統計アイコン
-├── cashier.png                     ... キャッシャーアイコン
 └── README.md                       ... このファイル
 ```
 
@@ -54,10 +45,6 @@ Firebaseを利用してリアルタイムでデータ保存・集計ができ、
 ### country-statics.html
 - 国別記録の累計・日別集計・最新20件などをダッシュボード表示
 - 円グラフやランキングも表示
-
-### cashier.html
-- 会計データ（キャッシャー）の集計・テンプレート適用・CSV読込
-- 合計金額や差額警告、コピーボタンなど便利機能
 
 ---
 
@@ -109,6 +96,5 @@ const firebaseConfig = {
 | entrance-statics.html   | manifest-entrance-statics.json    | entrance-statics-thumb.png   |
 | country.html            | manifest-country.json             | country-thumb.png            |
 | country-statics.html    | manifest-country-statics.json     | country-statics-thumb.png    |
-| cashier.html            | manifest-cashier.json             | cashier.png                  |
 
 ---
