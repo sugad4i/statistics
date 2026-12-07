@@ -91,10 +91,11 @@ const targetEl = document.getElementById('save-target');
 const num = v => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : 0; };
 const blank = () => timeSlots.map(() => ({ in: '', out: '' }));
 
-// 営業日を取得（22:00～翌5:00を1営業日とし、5:00までは前日扱い）
+// 営業日を取得（営業は22:00～翌5:00だが、閉店後にまとめて入力することがあるため
+// 入力画面ではお昼12:00までを前日の営業日として扱う）
 function getEigyoDate(now = new Date()) {
   const d = new Date(now.getTime());
-  if (d.getHours() < 5) d.setDate(d.getDate() - 1);
+  if (d.getHours() < 12) d.setDate(d.getDate() - 1);
   const yyyy = d.getFullYear();
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const dd = String(d.getDate()).padStart(2, '0');
@@ -147,7 +148,7 @@ function renderTarget() {
   const label = dateLabel(selectedDate);
   const now = new Date();
   const tonight = getEigyoDate(now);
-  const offHours = currentSlotIndex(now) === -1 && now.getHours() >= 5 && now.getHours() < 22;
+  const offHours = currentSlotIndex(now) === -1 && now.getHours() >= 12 && now.getHours() < 22;
   if (selectedDate !== tonight) {
     targetEl.textContent = `保存先： ${label}（今夜の営業日 ${dateLabel(tonight)} ではありません）`;
     targetEl.className = 'warn';
