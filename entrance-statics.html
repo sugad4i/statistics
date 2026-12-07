@@ -1,302 +1,553 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <title>エントランス集計・統計</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <style>
-    body { font-family: 'Noto Sans JP', sans-serif; background: #f4f8fb; margin: 0; }
-    header { background: #3b82f6; color: #fff; padding: 24px 0; font-size: 26px; font-weight: bold; text-align: center; }
-    main { max-width: 900px; margin: 30px auto; background: #fff; border-radius: 12px; box-shadow: 0 2px 12px rgba(59,130,246,0.08); padding: 30px 20px; }
-    h2 { color: #2563eb; margin-top: 36px; margin-bottom: 18px; }
-    .graph-area { margin: 36px 0 36px 0; text-align: center; }
-    .graph-controls { margin-bottom: 10px; }
-    .graph-controls label { margin: 0 8px; }
-    .stats-area { margin: 10px 0 30px 0; font-size: 15px; color: #333; }
-    .desc { color: #64748b; font-size: 15px; margin-bottom: 18px; }
-    .stat-table { width: 100%; border-collapse: collapse; margin: 18px 0 30px 0; }
-    .stat-table th, .stat-table td { border: 1px solid #ccc; padding: 8px 10px; text-align: center; }
-    .stat-table th { background: #e0e7ff; }
-    .highlight { background: #fef9c3; }
-    .weekday-btns button {
-      margin: 0 6px 10px 6px;
-      padding: 6px 16px;
-      border-radius: 6px;
-      border: none;
-      background: #e0e7ff;
-      color: #2563eb;
-      font-weight: bold;
-      cursor: pointer;
-      transition: background 0.2s;
-    }
-    .weekday-btns button.active, .weekday-btns button:hover {
-      background: #3b82f6;
-      color: #fff;
-    }
-    @media (max-width: 700px) {
-      main { padding: 10px 2vw; }
-      h2 { font-size: 18px; }
-    }
-  </style>
-  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <link rel="apple-touch-icon" href="entrance-statics-thumb.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="entrance-statics-thumb.png">
-  <link rel="manifest" href="manifest-entrance-statics.json">
+<meta charset="UTF-8">
+<title>GHOST エントランス 数字まとめ</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+*{box-sizing:border-box}
+body{font-family:'Hiragino Sans','Noto Sans JP',sans-serif;background:#f1f5f9;margin:0;color:#0f172a;font-size:17px;line-height:1.55}
+header{background:linear-gradient(135deg,#1d4ed8,#7c3aed);color:#fff;padding:26px 16px;text-align:center}
+header.t{font-size:28px;font-weight:900;letter-spacing:1px}
+header.s{font-size:14px;opacity:.92;margin-top:4px}
+main{max-width:980px;margin:18px auto;padding:0 12px 56px}
+section{background:#fff;border-radius:18px;box-shadow:0 4px 18px rgba(15,23,42,.08);padding:20px;margin-bottom:18px}
+h2{font-size:22px;margin:0 0 4px}
+.desc{color:#475569;font-size:14px;margin-bottom:14px}
+.bigcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.card{border-radius:14px;padding:16px;background:#eff6ff}
+.card.peak-stay{background:#fef2f2}
+.card.peak-in{background:#fffbeb}
+.card.label{font-size:14px;font-weight:800;color:#334155}
+.card.value{font-size:38px;font-weight:900;line-height:1.15;margin:4px 0}
+.card.sub{font-size:14px;color:#334155}
+.up{color:#dc2626;font-weight:900}.down{color:#2563eb;font-weight:900}.flat{color:#475569;font-weight:900}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:800;margin:2px 3px 2px 0;background:#e2e8f0;color:#1e293b}
+.badge.jp{background:#fee2e2;color:#991b1b}.badge.us{background:#dbeafe;color:#1e40af}.badge.rain{background:#e0f2fe;color:#075985}.badge.pay{background:#fef3c7;color:#92400e}.badge.event{background:#ede9fe;color:#5b21b6}
+.forecast{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.fcard{border:2px solid #e2e8f0;border-radius:14px;padding:12px}
+.fcard.hot{border-color:#fca5a5;background:#fff7f7}
+.fcard.d{font-weight:900;font-size:16px}
+.fcard.w{font-size:22px;margin:4px 0}
+.fcard.exp{font-size:20px;font-weight:900}
+.fcard.why{font-size:12.5px;color:#475569}
+.factor{margin:10px 0}
+.factor.row{display:flex;justify-content:space-between;font-weight:800;font-size:15px}
+.bar{height:16px;border-radius:8px;background:#e2e8f0;position:relative;margin-top:4px}
+.bar i{position:absolute;top:0;bottom:0;border-radius:8px}
+.btns button{margin:0 6px 8px 0;padding:10px 18px;border-radius:999px;border:2px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-weight:900;font-size:15px;cursor:pointer;min-height:44px}
+.btns button.active{background:#2563eb;color:#fff;border-color:#2563eb}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border:1px solid #e2e8f0;padding:8px 5px;text-align:center}
+th{background:#e0e7ff}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:#64748b}
+select,input[type=date]{font-size:16px;padding:8px;border:2px solid #cbd5e1;border-radius:10px}
+.copybtn{background:#2563eb;color:#fff;border:none;border-radius:10px;padding:11px 20px;font-weight:900;font-size:15px;cursor:pointer;min-height:44px}
+#report{white-space:pre-wrap;background:#f8fafc;border:2px solid #e2e8f0;border-radius:12px;padding:12px;font-size:15px;margin-top:10px}
+details summary{font-weight:900;font-size:17px;cursor:pointer;padding:8px 0}
+.legend{font-size:13px;color:#334155;margin:6px 0}
+@media(max-width:640px){body{font-size:16px}.card.value{font-size:32px}header.t{font-size:23px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+<link rel="apple-touch-icon" href="entrance-statics-thumb.png">
+<link rel="manifest" href="manifest-entrance-statics.json">
 </head>
 <body>
-  <header>エントランス集計・統計</header>
-  <main>
-    <div class="desc">
-      エントランスのIN/OUTデータの推移や曜日別・日別の統計をグラフと表で確認できます。
-    </div>
+<header>
+<div class="t">GHOST エントランス 数字まとめ</div>
+</header>
+<main>
+<section>
+<h2 id="latest-title">きのうの営業</h2>
+<div class="desc" id="latest-desc">読み込み中…</div>
+<div class="bigcards" id="latest-cards"></div>
+<div id="latest-badges" style="margin-top:10px"></div>
+<p class="note">「いつもの◯曜」は、その曜日の真ん中くらいの人数です。滞在ピークは一番混んだ時刻の人数、入場ピークは一番入った1時間です。</p>
+</section>
 
-    <h2>日ごとのIN合計人数とピーク人数の推移</h2>
-    <div class="graph-area">
-      <div class="graph-controls">
-        <label>開始日: <input type="date" id="daily2-start"></label>
-        <label>終了日: <input type="date" id="daily2-end"></label>
-        <button onclick="showDailyPeakTrends()">推移グラフ</button>
-      </div>
-      <canvas id="dailyPeakChart"></canvas>
-    </div>
+<section>
+<h2>今週・来週の見通し</h2>
+<div class="desc">大阪の天気予報と、日本・アメリカの祝日から出した「だいたいこのくらい」の目安です。スタッフの人数を決める参考にしてください。</div>
+<div class="forecast" id="forecast"></div>
+<p class="note">目安は過去の記録の傾向から計算しています。1,000人を超えると入場制限がかかるため、見通しは1,000人を上限にしています（回転次第で超えることもあります）。</p>
+<div style="font-weight:900;margin-top:12px">この先の祝日（日本・アメリカ）</div>
+<div id="holiday-list" style="margin-top:6px"></div>
+</section>
 
-    <h2>曜日ごとのIN合計平均・ピーク人数</h2>
-    <div class="graph-area">
-      <button onclick="showWeekdayTrends()">曜日別グラフ</button>
-      <canvas id="weekdayChart"></canvas>
-    </div>
+<section>
+<h2>何で増える？ 何で減る？</h2>
+<div class="desc">過去の記録で、人数が増えやすかった日・減りやすかった日です。右に伸びるほど「増える」、左に伸びるほど「減る」です。</div>
+<div id="factors"></div>
+</section>
 
-    <h2>曜日ごとのIN人数推移</h2>
-    <div class="graph-area">
-      <div class="weekday-btns">
-        <button id="btn-wed" onclick="showWeekdayTrendLine(3)">水</button>
-        <button id="btn-thu" onclick="showWeekdayTrendLine(4)">木</button>
-        <button id="btn-fri" onclick="showWeekdayTrendLine(5)">金</button>
-        <button id="btn-sat" onclick="showWeekdayTrendLine(6)">土</button>
-        <button id="btn-sun" onclick="showWeekdayTrendLine(0)">日</button>
-      </div>
-      <canvas id="weekdayLineChart"></canvas>
-    </div>
+<section>
+<h2>グラフで見る</h2>
+<div class="btns" id="range-btns">
+<button data-weeks="4">直近4週</button>
+<button data-weeks="12" class="active">直近12週</button>
+<button data-weeks="0">全部</button>
+</div>
+<div class="legend">● 赤い点＝日本の祝前日　● 青い点＝アメリカの祝日まわり　● 灰色の点＝雨の日（夜に5mm以上）</div>
+<canvas id="dailyChart"></canvas>
+<h2 style="margin-top:26px">天気と人数</h2>
+<div class="desc">棒が入った人数、線がその夜の雨の量です。雨が多い日は棒が低くなりがちです。</div>
+<canvas id="weatherChart"></canvas>
+</section>
 
-    <h2>データ修正・追加フォーム</h2>
-    <div class="graph-area">
-      <div class="graph-controls">
-        <label>日付: <input type="date" id="edit-date"></label>
-        <button onclick="loadEditTable()">読み込み</button>
-      </div>
-      <form id="editForm" onsubmit="saveEditTable(); return false;">
-        <table class="stat-table">
-          <tr>
-            <th>時間帯</th>
-            <th>IN</th>
-            <th>OUT</th>
-          </tr>
-          <tbody id="editTableBody"></tbody>
-        </table>
-        <button type="submit" style="margin-top:10px;">保存</button>
-        <span id="editMsg" style="margin-left:10px;color:green;"></span>
-      </form>
-    </div>
-  </main>
-  <script>
-    const firebaseConfig = {
-      apiKey: "AIzaSyDSZohtnPXem6m7f6A63KjXTQMUUFNk0Cg",
-      authDomain: "ghost-entrance.firebaseapp.com",
-      databaseURL: "https://ghost-entrance-default-rtdb.firebaseio.com",
-      projectId: "ghost-entrance",
-      storageBucket: "ghost-entrance.firebasestorage.app",
-      messagingSenderId: "977704976997",
-      appId: "1:977704976997:web:e61ef8bdc61babc2757c8c"
-    };
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.database();
+<section>
+<h2>曜日と時間のくせ</h2>
+<div class="desc">曜日ごとの平均と、「何時ごろ何人いるか」の目安です。</div>
+<div class="scroll"><table id="weekday-table"></table></div>
+<h2 style="margin-top:22px">時間帯ごとの入り方</h2>
+<div class="desc">色が濃い時間帯ほど、たくさん入ります。</div>
+<div class="scroll"><table id="heatmap"></table></div>
+<canvas id="stayCurve" style="margin-top:14px"></canvas>
+</section>
 
-    const timeSlots = ["22:00-23:00", "23:00-24:00", "24:00-1:00", "1:00-2:00", "2:00-3:00", "3:00-4:00", "4:00-4:30"];
+<section>
+<h2>ランキング</h2>
+<div class="bigcards">
+<div><div style="font-weight:900;margin-bottom:6px">入った人数 トップ10</div><div class="scroll"><table id="rank-in"></table></div></div>
+<div><div style="font-weight:900;margin-bottom:6px">一番混んだ人数 トップ10</div><div class="scroll"><table id="rank-peak"></table></div></div>
+</div>
+</section>
 
-    // 日ごとのIN合計人数とピーク人数の推移
-    function showDailyPeakTrends() {
-      db.ref('entrance').get().then(snapshot => {
-        if (!snapshot.exists()) return;
-        const allData = snapshot.val();
-        let labels = [], inTotals = [], peaks = [];
-        Object.keys(allData).sort().forEach(date => {
-          const arr = allData[date];
-          if (Array.isArray(arr)) {
-            const inSum = arr.reduce((s, d) => s + (Number(d.in) || 0), 0);
-            let stay = 0;
-            for (let i = 0; i <= 5; i++) {
-              stay += (Number(arr[i]?.in) || 0) - (Number(arr[i]?.out) || 0);
-            }
-            stay += (Number(arr[6]?.in) || 0);
-            labels.push(date);
-            inTotals.push(inSum);
-            peaks.push(stay);
-          }
-        });
-        // 期間フィルタ
-        const start = document.getElementById('daily2-start').value;
-        const end = document.getElementById('daily2-end').value;
-        if (start) {
-          const idx = labels.findIndex(d => d >= start);
-          if (idx > 0) {
-            labels = labels.slice(idx);
-            inTotals = inTotals.slice(idx);
-            peaks = peaks.slice(idx);
-          }
-        }
-        if (end) {
-          const idx = labels.findIndex(d => d > end);
-          if (idx >= 0) {
-            labels = labels.slice(0, idx);
-            inTotals = inTotals.slice(0, idx);
-            peaks = peaks.slice(0, idx);
-          }
-        }
-        const ctx = document.getElementById('dailyPeakChart').getContext('2d');
-        if (window.dailyPeakChartObj) window.dailyPeakChartObj.destroy();
-        window.dailyPeakChartObj = new Chart(ctx, {
-          type: 'line',
-          data: {
-            labels,
-            datasets: [
-              { label: 'IN合計', data: inTotals, borderColor: 'blue', fill: false },
-              { label: 'ピーク人数', data: peaks, borderColor: 'red', fill: false }
-            ]
-          },
-          options: { responsive: true, scales: { y: { beginAtZero: true } } }
-        });
-      });
-    }
+<section>
+<h2>日ごとの詳しい数字</h2>
+<div class="desc">日付を選ぶと、その日の時間帯ごとの内訳と、LINEなどに送れる報告文が出ます。</div>
+<label>営業日 <input type="date" id="detail-date"></label>
+<button class="copybtn" id="copy-report">報告文をコピー</button>
+<div id="detail-badges" style="margin-top:8px"></div>
+<div class="scroll" style="margin-top:10px"><table id="detail-table"></table></div>
+<div id="report"></div>
+</section>
 
-    // 曜日ごとのIN合計平均・ピーク人数（両方棒グラフで横並び）
-    function showWeekdayTrends() {
-      db.ref('entrance').get().then(snapshot => {
-        if (!snapshot.exists()) return;
-        const allData = snapshot.val();
-        // 水:3, 木:4, 金:5, 土:6, 日:0
-        const targetDays = [3, 4, 5, 6, 0];
-        const weekdayStats = [[],[],[],[],[],[],[]];
-        const peakStats = [[],[],[],[],[],[],[]];
-        Object.keys(allData).forEach(date => {
-          const arr = allData[date];
-          if (Array.isArray(arr)) {
-            const inSum = arr.reduce((s, d) => s + (Number(d.in) || 0), 0);
-            const wd = new Date(date).getDay();
-            weekdayStats[wd].push(inSum);
-            // ピーク人数（3:00-4:30の滞在人数）
-            let stay = 0;
-            for (let i = 0; i <= 5; i++) {
-              stay += (Number(arr[i]?.in) || 0) - (Number(arr[i]?.out) || 0);
-            }
-            stay += (Number(arr[6]?.in) || 0);
-            peakStats[wd].push(stay);
-          }
-        });
-        // 水木金土日だけ抽出
-        const labels = ['水','木','金','土','日'];
-        const inAverages = targetDays.map(idx => weekdayStats[idx].length ? weekdayStats[idx].reduce((a,b)=>a+b,0)/weekdayStats[idx].length : 0);
-        const peakAverages = targetDays.map(idx => peakStats[idx].length ? peakStats[idx].reduce((a,b)=>a+b,0)/peakStats[idx].length : 0);
-        const ctx = document.getElementById('weekdayChart').getContext('2d');
-        if (window.weekdayChartObj) window.weekdayChartObj.destroy();
-        window.weekdayChartObj = new Chart(ctx, {
-          type: 'bar',
-          data: {
-            labels,
-            datasets: [
-              { label: 'IN合計平均', data: inAverages, backgroundColor: 'blue' },
-              { label: 'ピーク人数平均', data: peakAverages, backgroundColor: 'orange' }
-            ]
-          },
-          options: {
-            responsive: true,
-            scales: { y: { beginAtZero: true } }
-          }
-        });
-      });
-    }
 
-    // 曜日ごとのIN人数推移（水木金土日ボタンで切替）
-    function showWeekdayTrendLine(weekday) {
-      // ボタンのactive切替
-      ['btn-wed','btn-thu','btn-fri','btn-sat','btn-sun'].forEach((id, idx) => {
-        document.getElementById(id).classList.toggle('active', [3,4,5,6,0][idx] === weekday);
-      });
-      db.ref('entrance').get().then(snapshot => {
-        if (!snapshot.exists()) return;
-        const allData = snapshot.val();
-        let labels = [], inTotals = [];
-        Object.keys(allData).sort().forEach(date => {
-          const arr = allData[date];
-          if (Array.isArray(arr)) {
-            const wd = new Date(date).getDay();
-            if (wd === weekday) {
-              const inSum = arr.reduce((s, d) => s + (Number(d.in) || 0), 0);
-              labels.push(date);
-              inTotals.push(inSum);
-            }
-          }
-        });
-        const ctx = document.getElementById('weekdayLineChart').getContext('2d');
-        if (window.weekdayLineChartObj) window.weekdayLineChartObj.destroy();
-        window.weekdayLineChartObj = new Chart(ctx, {
-          type: 'line',
-          data: {
-            labels,
-            datasets: [
-              { label: 'IN合計', data: inTotals, borderColor: 'blue', fill: false }
-            ]
-          },
-          options: { responsive: true, scales: { y: { beginAtZero: true } } }
-        });
-      });
-    }
+<section>
+<h2>海外のお客さん（参考）</h2>
+<div class="desc">国別の記録は、日本人を数えていないサンプルです。全員分ではないので、割合の目安として見てください。</div>
+<div class="bigcards">
+<div><div style="font-weight:900;margin-bottom:6px">多い国トップ10（全期間）</div><div class="scroll"><table id="country-top"></table></div></div>
+<div><div style="font-weight:900;margin-bottom:6px">アメリカの割合の推移（月ごと）</div><canvas id="countryChart"></canvas><p class="note" id="country-note"></p></div>
+</div>
+<div class="bigcards" id="country-cards" style="margin-top:12px"></div>
+</section>
 
-    // データ修正・追加フォーム
-    function loadEditTable() {
-      const date = document.getElementById('edit-date').value;
-      if (!date) return;
-      db.ref('entrance/' + date).get().then(snapshot => {
-        let arr = snapshot.exists() ? snapshot.val() : [];
-        let html = '';
-        for (let i = 0; i < timeSlots.length; i++) {
-          html += `<tr>
-            <td>${timeSlots[i]}</td>
-            <td><input type="number" name="in${i}" value="${arr[i]?.in ?? ''}" min="0" style="width:60px;"></td>
-            <td><input type="number" name="out${i}" value="${arr[i]?.out ?? ''}" min="0" style="width:60px;"></td>
-          </tr>`;
-        }
-        document.getElementById('editTableBody').innerHTML = html;
-        document.getElementById('editMsg').textContent = '';
-      });
-    }
+<section>
+<h2>特別営業（月・火）</h2>
+<div class="desc">ふだんの営業（水〜日）以外の記録です。曜日平均には入れていません。</div>
+<div class="scroll"><table id="special-table"></table></div>
+</section>
 
-    function saveEditTable() {
-      const date = document.getElementById('edit-date').value;
-      if (!date) return;
-      const form = document.getElementById('editForm');
-      let arr = [];
-      for (let i = 0; i < timeSlots.length; i++) {
-        const inVal = Number(form[`in${i}`].value) || 0;
-        const outVal = Number(form[`out${i}`].value) || 0;
-        arr.push({ in: inVal, out: outVal });
-      }
-      db.ref('entrance/' + date).set(arr, err => {
-        if (err) {
-          document.getElementById('editMsg').textContent = '保存失敗';
-          document.getElementById('editMsg').style.color = 'red';
-        } else {
-          document.getElementById('editMsg').textContent = '保存しました';
-          document.getElementById('editMsg').style.color = 'green';
-        }
-      });
-    }
+<section>
+<details>
+<summary>数字の修正・追加（スタッフ用）</summary>
+<div class="desc" style="margin-top:8px">日付を選んで読み込み、時間帯ごとのIN/OUTを直せます。保存するとその日の数字を上書きします。</div>
+<label>日付 <input type="date" id="edit-date"></label>
+<button class="copybtn" id="edit-load">読み込み</button>
+<form id="editForm" style="margin-top:12px">
+<div class="scroll"><table>
+<tr><th>時間帯</th><th>IN</th><th>OUT</th></tr>
+<tbody id="editTableBody"></tbody>
+</table></div>
+<button type="submit" class="copybtn" style="margin-top:10px">保存</button>
+<span id="editMsg" style="margin-left:10px"></span>
+</form>
+</details>
+</section>
+</main>
+<script>
+const firebaseConfig = {
+apiKey: "AIzaSyDSZohtnPXem6m7f6A63KjXTQMUUFNk0Cg",
+authDomain: "ghost-entrance.firebaseapp.com",
+databaseURL: "https://ghost-entrance-default-rtdb.firebaseio.com",
+projectId: "ghost-entrance",
+storageBucket: "ghost-entrance.firebasestorage.app",
+messagingSenderId: "977704976997",
+appId: "1:977704976997:web:e61ef8bdc61babc2757c8c"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
 
-    // 初期表示
-    showDailyPeakTrends();
-    showWeekdayTrends();
-    showWeekdayTrendLine(4); // 木曜を初期表示
-  </script>
+const SLOTS=["22:00-23:00","23:00-24:00","24:00-1:00","1:00-2:00","2:00-3:00","3:00-4:00","4:00-4:30"];
+const SLOT_END=["23:00","24:00","1:00","2:00","3:00","4:00","4:30"];
+const WD=["日","月","火","水","木","金","土"];
+const REGULAR=[3,4,5,6,0];
+const JP_HOLIDAYS={"2025-01-01": "元日", "2025-01-13": "成人の日", "2025-02-11": "建国記念の日", "2025-02-23": "天皇誕生日", "2025-02-24": "天皇誕生日 振替休日", "2025-03-20": "春分の日", "2025-04-29": "昭和の日", "2025-05-03": "憲法記念日", "2025-05-04": "みどりの日", "2025-05-05": "こどもの日", "2025-05-06": "みどりの日 振替休日", "2025-07-21": "海の日", "2025-08-11": "山の日", "2025-09-15": "敬老の日", "2025-09-23": "秋分の日", "2025-10-13": "スポーツの日", "2025-11-03": "文化の日", "2025-11-23": "勤労感謝の日", "2025-11-24": "勤労感謝の日 振替休日", "2026-01-01": "元日", "2026-01-12": "成人の日", "2026-02-11": "建国記念の日", "2026-02-23": "天皇誕生日", "2026-03-20": "春分の日", "2026-04-29": "昭和の日", "2026-05-03": "憲法記念日", "2026-05-04": "みどりの日", "2026-05-05": "こどもの日", "2026-05-06": "憲法記念日 振替休日", "2026-07-20": "海の日", "2026-08-11": "山の日", "2026-09-21": "敬老の日", "2026-09-22": "国民の休日", "2026-09-23": "秋分の日", "2026-10-12": "スポーツの日", "2026-11-03": "文化の日", "2026-11-23": "勤労感謝の日", "2027-01-01": "元日", "2027-01-11": "成人の日", "2027-02-11": "建国記念の日", "2027-02-23": "天皇誕生日", "2027-03-21": "春分の日", "2027-03-22": "春分の日 振替休日", "2027-04-29": "昭和の日", "2027-05-03": "憲法記念日", "2027-05-04": "みどりの日", "2027-05-05": "こどもの日", "2027-07-19": "海の日", "2027-08-11": "山の日", "2027-09-20": "敬老の日", "2027-09-23": "秋分の日", "2027-10-11": "スポーツの日", "2027-11-03": "文化の日", "2027-11-23": "勤労感謝の日", "2028-01-01": "元日", "2028-01-10": "成人の日", "2028-02-11": "建国記念の日", "2028-02-23": "天皇誕生日", "2028-03-20": "春分の日", "2028-04-29": "昭和の日", "2028-05-03": "憲法記念日", "2028-05-04": "みどりの日", "2028-05-05": "こどもの日", "2028-07-17": "海の日", "2028-08-11": "山の日", "2028-09-18": "敬老の日", "2028-09-22": "秋分の日", "2028-10-09": "スポーツの日", "2028-11-03": "文化の日", "2028-11-23": "勤労感謝の日"};
+const n=v=>{const x=Number(v);return Number.isFinite(x)&&x>0?x:0;};
+const fmt=v=>Math.round(v).toLocaleString("ja-JP");
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const med=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)];};
+const dstr=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+function parseD(s){const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c);}
+function addDays(d,k){const x=new Date(d.getTime());x.setDate(x.getDate()+k);return x;}
+
+// アメリカの祝日（連邦祝日をルールで計算）
+function nthWd(y,m,wd,k){const d=new Date(y,m-1,1);return addDays(d,((wd-d.getDay()+7)%7)+7*(k-1));}
+function lastWd(y,m,wd){const d=new Date(y,m,0);return addDays(d,-((d.getDay()-wd+7)%7));}
+function usHolidays(y){
+const o={};
+const put=(d,name)=>o[dstr(d)]=name;
+put(new Date(y,0,1),"New Year's Day"); put(nthWd(y,1,1,3),"MLK Day"); put(nthWd(y,2,1,3),"Presidents Day");
+put(lastWd(y,5,1),"Memorial Day"); put(new Date(y,5,19),"Juneteenth"); put(new Date(y,6,4),"Independence Day");
+put(nthWd(y,9,1,1),"Labor Day"); put(nthWd(y,10,1,2),"Columbus Day"); put(new Date(y,10,11),"Veterans Day");
+const tg=nthWd(y,11,4,4); put(tg,"Thanksgiving"); put(addDays(tg,1),"Thanksgiving翌日");
+put(new Date(y,11,24),"Christmas Eve"); put(new Date(y,11,25),"Christmas"); put(new Date(y,11,31),"New Year's Eve");
+return o;
+}
+const US_HOLIDAYS={...usHolidays(2025),...usHolidays(2026),...usHolidays(2027),...usHolidays(2028)};
+function isUsPayday(d){
+for(const y of [d.getFullYear()-1,d.getFullYear(),d.getFullYear()+1]) for(let m=1;m<=12;m++) for(const day of [1,15]){
+let p=new Date(y,m-1,day); if(p.getDay()===6)p=addDays(p,-1); if(p.getDay()===0)p=addDays(p,-2);
+if(dstr(p)===dstr(d)) return true;
+} return false;
+}
+function specialPeriod(d){
+const md=dstr(d).slice(5);
+if(md==="12-31") return "大晦日";
+if(md>="12-28"||md<="01-03") return "年末年始";
+if(md==="10-31") return "ハロウィン";
+if(md==="12-24"||md==="12-25") return "クリスマス";
+if(md>="04-29"&&md<="05-06") return "GW";
+if(md>="08-11"&&md<="08-16") return "お盆";
+return null;
+}
+function badgesFor(d, rain){
+const out=[]; const s=dstr(d), nx=dstr(addDays(d,1));
+if(JP_HOLIDAYS[s]) out.push(["jp","🇯🇵 "+JP_HOLIDAYS[s]]);
+if(JP_HOLIDAYS[nx]) out.push(["jp","🇯🇵 明日は祝日"]);
+if(US_HOLIDAYS[s]) out.push(["us","🇺🇸 "+US_HOLIDAYS[s]]);
+if(US_HOLIDAYS[nx]) out.push(["us","🇺🇸 明日はアメリカの祝日"]);
+const sp=specialPeriod(d); if(sp) out.push(["event",sp]);
+if(isUsPayday(d)) out.push(["pay","🇺🇸 給料日"]);
+if(rain!=null&&rain>=10) out.push(["rain","🌧️ 大雨"]);
+else if(rain!=null&&rain>=1) out.push(["rain","🌧️ 雨"]);
+return out;
+}
+const badgesHtml=(d,rain)=>badgesFor(d,rain).map(b=>`<span class="badge ${b[0]}">${b[1]}</span>`).join("");
+
+function enrich(date, arr){
+const ins=arr.map(x=>n(x&&x.in)), outs=arr.map(x=>n(x&&x.out));
+const stay=[]; let s=0;
+for(let i=0;i<7;i++){s+=ins[i]-outs[i];stay.push(s);}
+const peakStay=Math.max(...stay), peakStaySlot=stay.indexOf(peakStay);
+const peakIn=Math.max(...ins), peakInSlot=ins.indexOf(peakIn);
+const dt=parseD(date);
+return {date, dt, wd:dt.getDay(), ins, outs, stay, tin:ins.reduce((a,b)=>a+b,0),
+peakStay, peakStaySlot, peakIn, peakInSlot, rain:null, temp:null, code:null};
+}
+
+let ROWS=[], BASE={}, FACTORS={};
+function computeFactors(){
+const rows=ROWS.filter(r=>REGULAR.includes(r.wd)&&r.tin>0);
+BASE={}; REGULAR.forEach(wd=>BASE[wd]=med(rows.filter(r=>r.wd===wd).map(r=>r.tin)));
+rows.forEach(r=>r.ratio=r.tin/BASE[r.wd]);
+const f=sel=>{
+const a=rows.filter(sel).map(r=>r.ratio), b=rows.filter(r=>!sel(r)).map(r=>r.ratio);
+return a.length>=2&&b.length? med(a)/med(b): 1;
+};
+FACTORS={
+jpEve:f(r=>!!JP_HOLIDAYS[dstr(addDays(r.dt,1))]),
+jpDay:f(r=>!!JP_HOLIDAYS[r.date]),
+usEve:f(r=>!!US_HOLIDAYS[dstr(addDays(r.dt,1))]),
+usDay:f(r=>!!US_HOLIDAYS[r.date]),
+payday:f(r=>isUsPayday(r.dt)),
+rain10:f(r=>r.rain>=10), rain5:f(r=>r.rain>=5&&r.rain<10), rain1:f(r=>r.rain>=1&&r.rain<5),
+temp1020:f(r=>r.temp>=10&&r.temp<20),
+yearend:f(r=>specialPeriod(r.dt)==="年末年始"),
+omisoka:(()=>{const a=rows.filter(r=>specialPeriod(r.dt)==="大晦日").map(r=>r.ratio); return a.length?med(a):1;})(),
+gw:f(r=>specialPeriod(r.dt)==="GW"),
+halloween:f(r=>specialPeriod(r.dt)==="ハロウィン"),
+christmas:f(r=>specialPeriod(r.dt)==="クリスマス"),
+obon:f(r=>specialPeriod(r.dt)==="お盆"),
+};
+}
+function expectedFor(d, rain, temp){
+let v=BASE[d.getDay()]||0; const why=[];
+const sp=specialPeriod(d);
+if(sp==="大晦日"){v*=FACTORS.omisoka;why.push("大晦日（年越し）");}
+else if(sp==="年末年始"){v*=FACTORS.yearend;why.push("年末年始");}
+else if(sp==="ハロウィン"){v*=FACTORS.halloween;why.push("ハロウィン");}
+else if(sp==="クリスマス"){v*=FACTORS.christmas;why.push("クリスマス");}
+else{
+if(JP_HOLIDAYS[dstr(addDays(d,1))]){v*=FACTORS.jpEve;why.push("明日が日本の祝日");}
+else if(JP_HOLIDAYS[dstr(d)]){v*=FACTORS.jpDay;why.push("日本の祝日");}
+if(sp==="GW"){v*=1.15;why.push("GW期間");}
+if(sp==="お盆"){v*=FACTORS.obon;why.push("お盆");}
+}
+if(US_HOLIDAYS[dstr(addDays(d,1))]){v*=FACTORS.usEve;why.push("明日がアメリカの祝日");}
+else if(US_HOLIDAYS[dstr(d)]){v*=FACTORS.usDay;why.push("アメリカの祝日");}
+if(isUsPayday(d)){v*=FACTORS.payday;why.push("アメリカの給料日");}
+if(rain>=10){v*=FACTORS.rain10;why.push("大雨の予報");}
+else if(rain>=5){v*=FACTORS.rain5;why.push("雨の予報");}
+else if(rain>=1){v*=FACTORS.rain1;why.push("少し雨");}
+if(temp>=10&&temp<20){v*=FACTORS.temp1020;why.push("過ごしやすい気温");}
+return {v, why};
+}
+
+async function fetchWeather(){
+const yest=dstr(addDays(new Date(),-1));
+const past=await (await fetch(`https://archive-api.open-meteo.com/v1/archive?latitude=34.67&longitude=135.50&start_date=2025-04-24&end_date=${yest}&hourly=precipitation,temperature_2m,weather_code&timezone=Asia%2FTokyo`)).json();
+const fc=await (await fetch("https://api.open-meteo.com/v1/forecast?latitude=34.67&longitude=135.50&hourly=precipitation,temperature_2m,weather_code&timezone=Asia%2FTokyo&forecast_days=16")).json();
+const map={};
+const add=h=>{ if(!h||!h.time) return; h.time.forEach((t,i)=>map[t]={p:h.precipitation[i]||0,t:h.temperature_2m[i],c:h.weather_code[i]});};
+add(past.hourly); add(fc.hourly);
+return map;
+}
+function nightWx(map, d){
+let rain=0, temps=[], code=0, got=false;
+const grab=(dd,h)=>{const k=`${dstr(dd)}T${String(h).padStart(2,"0")}:00`; if(map[k]){rain+=map[k].p; temps.push(map[k].t); code=Math.max(code,map[k].c||0); got=true;}};
+[22,23].forEach(h=>grab(d,h)); [0,1,2,3,4].forEach(h=>grab(addDays(d,1),h));
+return got?{rain, temp:avg(temps), code}:{rain:null,temp:null,code:null};
+}
+function wxIcon(wx){
+if(!wx||wx.rain==null) return "―";
+if(wx.rain>=10) return "⛈️"; if(wx.rain>=1) return "🌧️"; if(wx.rain>=0.3) return "🌦️";
+if(wx.code>=45&&wx.code<=48) return "🌫️"; return "🌙";
+}
+let WX={};
+
+function pctTxt(v, base){
+if(!base) return "";
+const p=Math.round((v/base-1)*100);
+if(p>=5) return `<span class="up">↑ いつもより ${p}% 多い</span>`;
+if(p<=-5) return `<span class="down">↓ いつもより ${-p}% 少ない</span>`;
+return `<span class="flat">→ いつもくらい</span>`;
+}
+function renderLatest(){
+const r=ROWS[ROWS.length-1];
+document.getElementById("latest-title").textContent=`きのうの営業（${r.date} ${WD[r.wd]}曜）`;
+document.getElementById("latest-desc").textContent=`これまで ${ROWS.length}日分の記録があります（${ROWS[0].date}〜${r.date}）。`;
+const prev=[...ROWS].reverse().find(x=>x.wd===r.wd&&x.date<r.date);
+document.getElementById("latest-cards").innerHTML=`
+<div class="card"><div class="label">入った人数</div><div class="value">${fmt(r.tin)}人</div><div class="sub">${pctTxt(r.tin,BASE[r.wd])}<br>いつもの${WD[r.wd]}曜は約${fmt(BASE[r.wd])}人${prev?`<br>前週は${fmt(prev.tin)}人`:""}</div></div>
+<div class="card peak-stay"><div class="label">一番混んだ時刻（滞在ピーク）</div><div class="value">${fmt(r.peakStay)}人</div><div class="sub">${SLOT_END[r.peakStaySlot]}ごろ（${SLOTS[r.peakStaySlot]}）</div></div>
+<div class="card peak-in"><div class="label">一番入った1時間（入場ピーク）</div><div class="value">${SLOTS[r.peakInSlot]}</div><div class="sub">${fmt(r.peakIn)}人が入りました</div></div>
+<div class="card"><div class="label">その夜の天気（大阪）</div><div class="value">${wxIcon({rain:r.rain,code:r.code})}</div><div class="sub">${r.rain==null?"記録なし":`雨 ${r.rain.toFixed(1)}mm ／ 約${Math.round(r.temp)}℃`}</div></div>`;
+document.getElementById("latest-badges").innerHTML=badgesHtml(r.dt,r.rain);
+}
+
+function renderForecast(){
+const today=new Date(); today.setHours(0,0,0,0);
+const days=[];
+for(let i=0;i<26&&days.length<17;i++){
+const d=addDays(today,i);
+if(REGULAR.includes(d.getDay())) days.push(d);
+}
+document.getElementById("forecast").innerHTML=days.map(d=>{
+const wx=nightWx(WX,d); const ex=expectedFor(d, wx.rain, wx.temp);
+const omisoka=d.getMonth()===11&&d.getDate()===31;
+const CAP=1000;
+const lo=Math.min(CAP,Math.round(ex.v*(omisoka?0.65:0.75)));
+const hi=Math.min(CAP,Math.round(ex.v*(omisoka?1.35:1.3)));
+const capped=ex.v>=CAP;
+const expTxt=capped?`1,000人くらい（入場制限がかかる水準）`:`だいたい ${fmt(lo)}〜${fmt(hi)}人`;
+const hot=ex.v>(BASE[d.getDay()]||0)*1.3;
+return `<div class="fcard${hot?" hot":""}"><div class="d">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</div>
+<div class="w">${wx.temp==null?"天気予報はまだ":`${wxIcon(wx)} ${Math.round(wx.temp)}℃${wx.rain>=1?` 雨${wx.rain.toFixed(0)}mm`:""}`}</div>
+<div class="exp">${expTxt}</div>
+<div>${badgesHtml(d,wx.rain)}</div>
+<div class="why">${ex.why.length?ex.why.join("・"):"ふだん通り"}</div></div>`;
+}).join("");
+}
+
+function renderFactors(){
+const items=[
+["明日が日本の祝日",FACTORS.jpEve],["日本の祝日",FACTORS.jpDay],["年末年始",FACTORS.yearend],
+["大晦日（12/31）",FACTORS.omisoka],["ハロウィン（10/31）",FACTORS.halloween],["クリスマス",FACTORS.christmas],["GW",FACTORS.gw],
+["明日がアメリカの祝日",FACTORS.usEve],["アメリカの祝日",FACTORS.usDay],["アメリカの給料日（1日・15日）",FACTORS.payday],
+["気温10〜20℃",FACTORS.temp1020],["お盆",FACTORS.obon],
+["雨 1〜5mm",FACTORS.rain1],["雨 5〜10mm",FACTORS.rain5],["大雨 10mm以上",FACTORS.rain10],
+].sort((a,b)=>b[1]-a[1]);
+document.getElementById("factors").innerHTML=items.map(([label,f])=>{
+const p=Math.round((f-1)*100); const w=Math.min(50,Math.abs(p)/2);
+const bar=f>=1?`<i style="left:50%;width:${w}%;background:#dc2626"></i>`:`<i style="right:50%;width:${w}%;background:#2563eb"></i>`;
+return `<div class="factor"><div class="row"><span>${label}</span><span class="${p>=5?"up":p<=-5?"down":"flat"}">${p>=0?"+":""}${p}%</span></div><div class="bar">${bar}</div></div>`;
+}).join("")+`<p class="note">数字は「その条件の日は、いつもの曜日と比べてどれくらい増減したか」の真ん中の値です。大晦日は昨年の1日分（859人、水曜の約7.5倍）からの計算です。</p>`;
+}
+
+let dailyObj=null;
+function renderDaily(weeks){
+let rows=ROWS.filter(r=>r.tin>0);
+if(weeks>0){ const from=addDays(ROWS[ROWS.length-1].dt,-weeks*7); rows=rows.filter(r=>r.dt>=from);}
+const pt=r=>{
+if(JP_HOLIDAYS[dstr(addDays(r.dt,1))]) return {c:"#dc2626",r:5};
+if(US_HOLIDAYS[r.date]||US_HOLIDAYS[dstr(addDays(r.dt,1))]) return {c:"#2563eb",r:5};
+if(r.rain>=5) return {c:"#94a3b8",r:4};
+return {c:"#2563eb",r:2};
+};
+if(dailyObj) dailyObj.destroy();
+dailyObj=new Chart(document.getElementById("dailyChart"),{type:"line",
+data:{labels:rows.map(r=>`${r.date.slice(5)}(${WD[r.wd]})`),datasets:[
+{label:"入った人数",data:rows.map(r=>r.tin),borderColor:"#2563eb",fill:false,
+pointBackgroundColor:rows.map(r=>pt(r).c),pointRadius:rows.map(r=>pt(r).r)},
+{label:"一番混んだ人数",data:rows.map(r=>r.peakStay),borderColor:"#dc2626",fill:false,pointRadius:0},
+{label:"一番入った1時間",data:rows.map(r=>r.peakIn),borderColor:"#f59e0b",fill:false,pointRadius:0}]},
+options:{responsive:true,scales:{y:{beginAtZero:true}},interaction:{mode:"index",intersect:false}}});
+new Chart(document.getElementById("weatherChart"),{
+data:{labels:rows.map(r=>`${r.date.slice(5)}(${WD[r.wd]})`),datasets:[
+{type:"bar",label:"入った人数",data:rows.map(r=>r.tin),backgroundColor:rows.map(r=>r.rain>=5?"rgba(148,163,184,.7)":"rgba(59,130,246,.55)"),yAxisID:"y"},
+{type:"line",label:"雨（mm）",data:rows.map(r=>r.rain==null?0:+r.rain.toFixed(1)),borderColor:"#0284c7",fill:false,yAxisID:"y1"}]},
+options:{responsive:true,scales:{y:{beginAtZero:true},y1:{beginAtZero:true,position:"right",grid:{drawOnChartArea:false}}}}});
+}
+
+function modeSlotIdx(rs,key){
+const c={}; rs.forEach(r=>c[r[key]]=(c[r[key]]||0)+1);
+const b=Object.entries(c).sort((a,b2)=>b2[1]-a[1])[0];
+return b?Number(b[0]):0;
+}
+function renderWeekday(){
+let h="<tr><th>曜日</th><th>いつもの人数</th><th>一番混む時刻</th><th>一番入る時間</th><th>一番多い日</th></tr>";
+REGULAR.forEach(wd=>{
+const rs=ROWS.filter(r=>r.wd===wd&&r.tin>0);
+h+=`<tr><td><b>${WD[wd]}曜</b></td><td>約${fmt(BASE[wd])}人</td><td>${SLOT_END[modeSlotIdx(rs,"peakStaySlot")]}ごろ</td><td>${SLOTS[modeSlotIdx(rs,"peakInSlot")]}</td><td>${fmt(Math.max(...rs.map(r=>r.tin)))}人</td></tr>`;
+});
+document.getElementById("weekday-table").innerHTML=h;
+const cell={}; let max=0;
+REGULAR.forEach(wd=>{cell[wd]=SLOTS.map((_,i)=>avg(ROWS.filter(r=>r.wd===wd&&r.tin>0).map(r=>r.ins[i])));max=Math.max(max,...cell[wd]);});
+let hh="<tr><th>曜日＼時間</th>"+SLOTS.map(s=>`<th>${s}</th>`).join("")+"</tr>";
+REGULAR.forEach(wd=>{ hh+=`<tr><td><b>${WD[wd]}</b></td>`+cell[wd].map(v=>`<td style="background:rgba(37,99,235,${(v/max*0.75).toFixed(2)});color:${v/max>0.55?"#fff":"#0f172a"}">${fmt(v)}</td>`).join("")+"</tr>";});
+document.getElementById("heatmap").innerHTML=hh;
+const COLORS={3:"#94a3b8",4:"#38bdf8",5:"#2563eb",6:"#dc2626",0:"#f59e0b"};
+new Chart(document.getElementById("stayCurve"),{type:"line",
+data:{labels:SLOT_END.map(t=>t+"ごろ"),datasets:REGULAR.map(wd=>({label:WD[wd]+"曜",borderColor:COLORS[wd],fill:false,tension:.25,
+data:SLOTS.map((_,i)=>Math.round(avg(ROWS.filter(r=>r.wd===wd&&r.tin>0).map(r=>r.stay[i]))))}))},
+options:{responsive:true,scales:{y:{beginAtZero:true,title:{display:true,text:"店にいる人数（平均）"}}}}});
+}
+
+function rankTable(el,key){
+const top=[...ROWS].sort((a,b)=>b[key]-a[key]).slice(0,10);
+document.getElementById(el).innerHTML="<tr><th>順位</th><th>営業日</th><th>人数</th></tr>"+
+top.map((r,i)=>`<tr><td>${i+1}</td><td>${r.date}（${WD[r.wd]}）</td><td>${fmt(r[key])}人</td></tr>`).join("");
+}
+function renderDetail(date){
+const r=ROWS.find(x=>x.date===date)||ROWS[ROWS.length-1];
+let h="<tr><th>時間帯</th><th>入った</th><th>出た</th><th>入った合計</th><th>店にいる人数</th></tr>"; let cum=0;
+SLOTS.forEach((s,i)=>{cum+=r.ins[i]; h+=`<tr${i===r.peakStaySlot?' style="background:#fef9c3"':''}><td>${s}</td><td>${fmt(r.ins[i])}</td><td>${fmt(r.outs[i])}</td><td>${fmt(cum)}</td><td>${fmt(r.stay[i])}</td></tr>`;});
+document.getElementById("detail-table").innerHTML=h;
+document.getElementById("detail-badges").innerHTML=badgesHtml(r.dt,r.rain);
+const prev=[...ROWS].reverse().find(x=>x.wd===r.wd&&x.date<r.date);
+const p=Math.round((r.tin/BASE[r.wd]-1)*100);
+document.getElementById("report").textContent=
+`
+入った人数 ${fmt(r.tin)}人（いつもの${WD[r.wd]}曜より ${p>=0?"+":""}${p}%${prev?`／前週 ${fmt(prev.tin)}人`:""}）
+一番混んだ時刻 ${SLOT_END[r.peakStaySlot]}ごろ（${fmt(r.peakStay)}人）
+一番入った1時間 ${SLOTS[r.peakInSlot]}（${fmt(r.peakIn)}人）
+天気 ${wxIcon({rain:r.rain,code:r.code})} ${r.rain==null?"":`雨${r.rain.toFixed(1)}mm・約${Math.round(r.temp)}℃`}`;
+document.getElementById("detail-date").value=r.date;
+}
+function renderSpecial(){
+const rs=ROWS.filter(r=>r.wd===1||r.wd===2);
+document.getElementById("special-table").innerHTML="<tr><th>営業日</th><th>入った人数</th><th>一番混んだ人数</th></tr>"+
+rs.map(r=>`<tr><td>${r.date}（${WD[r.wd]}）</td><td>${fmt(r.tin)}人</td><td>${fmt(r.peakStay)}人（${SLOT_END[r.peakStaySlot]}ごろ）</td></tr>`).join("");
+}
+
+function loadEditTable(){
+const date=document.getElementById('edit-date').value; if(!date)return;
+db.ref('entrance/'+date).get().then(snap=>{
+const arr=snap.exists()&&Array.isArray(snap.val())?snap.val():[];
+const tbody=document.getElementById('editTableBody'); tbody.textContent='';
+SLOTS.forEach((slot,i)=>{
+const tr=document.createElement('tr');
+const tdS=document.createElement('td'); tdS.textContent=slot; tr.appendChild(tdS);
+for(const key of ['in','out']){
+const td=document.createElement('td'); const input=document.createElement('input');
+input.type='number'; input.min='0'; input.name=key+i; input.style.width='64px';
+input.value=arr[i]&&arr[i][key]!=null?arr[i][key]:'';
+td.appendChild(input); tr.appendChild(td);
+}
+tbody.appendChild(tr);
+});
+document.getElementById('editMsg').textContent=snap.exists()?'':'この日付の記録はまだありません（保存で新規作成）';
+});
+}
+function saveEditTable(ev){
+ev.preventDefault();
+const date=document.getElementById('edit-date').value; if(!date)return;
+if(!confirm(date+' の数字を上書き保存しますか？'))return;
+const form=document.getElementById('editForm');
+const arr=SLOTS.map((_,i)=>({in:n(form['in'+i].value),out:n(form['out'+i].value)}));
+db.ref('entrance/'+date).set(arr,err=>{
+const msg=document.getElementById('editMsg');
+if(err){msg.textContent='保存失敗: '+err.message;msg.style.color='red';}
+else{msg.textContent='保存しました（再読み込みで反映）';msg.style.color='green';}
+});
+}
+document.getElementById('edit-load').addEventListener('click',loadEditTable);
+document.getElementById('editForm').addEventListener('submit',saveEditTable);
+document.getElementById("range-btns").addEventListener("click",e=>{
+const b=e.target.closest("button"); if(!b)return;
+document.querySelectorAll("#range-btns button").forEach(x=>x.classList.toggle("active",x===b));
+renderDaily(Number(b.dataset.weeks));
+});
+document.getElementById("detail-date").addEventListener("change",e=>renderDetail(e.target.value));
+document.getElementById("copy-report").addEventListener("click",async()=>{
+try{await navigator.clipboard.writeText(document.getElementById("report").textContent);alert("コピーしました");}
+catch(e){alert("コピー失敗。文を選択してコピーしてください");}
+});
+
+
+const COUNTRIES=[["🇰🇷", "韓国"], ["🇨🇳", "中国"], ["🇹🇼", "台湾"], ["🇭🇰", "香港"], ["🇹🇭", "タイ"], ["🇻🇳", "ベトナム"], ["🇵🇭", "フィリピン"], ["🇮🇩", "インドネシア"], ["🇲🇾", "マレーシア"], ["🇸🇬", "シンガポール"], ["🇮🇳", "インド"], ["🇵🇰", "パキスタン"], ["🇳🇵", "ネパール"], ["🇱🇰", "スリランカ"], ["🇲🇳", "モンゴル"], ["🇧🇩", "バングラデシュ"], ["🇰🇭", "カンボジア"], ["🇱🇦", "ラオス"], ["🇧🇳", "ブルネイ"], ["🇹🇱", "東ティモール"], ["🇬🇧", "イギリス"], ["🇫🇷", "フランス"], ["🇩🇪", "ドイツ"], ["🇮🇹", "イタリア"], ["🇪🇸", "スペイン"], ["🇳🇱", "オランダ"], ["🇨🇭", "スイス"], ["🇸🇪", "スウェーデン"], ["🇳🇴", "ノルウェー"], ["🇫🇮", "フィンランド"], ["🇩🇰", "デンマーク"], ["🇦🇹", "オーストリア"], ["🇵🇱", "ポーランド"], ["🇨🇿", "チェコ"], ["🇧🇪", "ベルギー"], ["🇺🇸", "アメリカ"], ["🇨🇦", "カナダ"], ["🇲🇽", "メキシコ"], ["🇧🇷", "ブラジル"], ["🇦🇷", "アルゼンチン"], ["🇨🇱", "チリ"], ["🇵🇪", "ペルー"], ["🇨🇴", "コロンビア"], ["🇦🇺", "オーストラリア"], ["🇳🇿", "ニュージーランド"], ["🇹🇷", "トルコ"], ["🇸🇦", "サウジアラビア"], ["🇦🇪", "アラブ首長国連邦"], ["🇿🇦", "南アフリカ"], ["🇪🇬", "エジプト"]];
+async function renderCountry(){
+  try{
+    const snap=await db.ref('country').get();
+    const recs=snap.exists()?Object.values(snap.val()):[];
+    const byC={}, byD={};
+    let total=0, lastDate="";
+    recs.forEach(v=>{
+      const idx=Number(v.countryIdx), c=n(v.count), d=v.date;
+      if(!Number.isFinite(idx)||!d) return;
+      byC[idx]=(byC[idx]||0)+c; total+=c;
+      (byD[d]=byD[d]||{})[idx]=((byD[d]||{})[idx]||0)+c;
+      if(d>lastDate) lastDate=d;
+    });
+    const top=Object.entries(byC).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    document.getElementById("country-top").innerHTML="<tr><th>国</th><th>割合</th></tr>"+
+      top.map(([i,c])=>`<tr><td>${COUNTRIES[i]?COUNTRIES[i][0]+" "+COUNTRIES[i][1]:"?"}</td><td>${(c/total*100).toFixed(1)}%</td></tr>`).join("");
+    const byM={};
+    Object.entries(byD).forEach(([d,m])=>{ const mm=d.slice(0,7); byM[mm]=byM[mm]||{t:0,us:0}; Object.entries(m).forEach(([i,c])=>{byM[mm].t+=c; if(Number(i)===35)byM[mm].us+=c;}); });
+    const months=Object.keys(byM).sort().filter(m=>byM[m].t>=50);
+    new Chart(document.getElementById("countryChart"),{type:"line",
+      data:{labels:months,datasets:[{label:"アメリカの割合（%）",data:months.map(m=>Math.round(byM[m].us/byM[m].t*100)),borderColor:"#2563eb",fill:false}]},
+      options:{responsive:true,scales:{y:{beginAtZero:true,max:100}}}});
+    const share=(sel)=>{ const vals=Object.entries(byD).filter(([d,m])=>{const t=Object.values(m).reduce((a,b)=>a+b,0); return t>=20&&sel(parseD(d));}).map(([d,m])=>{const t=Object.values(m).reduce((a,b)=>a+b,0); return (m[35]||0)/t;}); return vals.length?{v:med(vals),n:vals.length}:null; };
+    const usHol=share(d=>!!US_HOLIDAYS[dstr(d)]), normal=share(d=>!US_HOLIDAYS[dstr(d)]);
+    document.getElementById("country-cards").innerHTML=`
+      <div class="card"><div class="label">一番多い国</div><div class="value">${COUNTRIES[top[0][0]][0]} ${COUNTRIES[top[0][0]][1]}</div><div class="sub">サンプルの ${(top[0][1]/total*100).toFixed(0)}%</div></div>
+      <div class="card"><div class="label">アメリカの祝日のアメリカ割合</div><div class="value">${usHol?Math.round(usHol.v*100)+"%":"-"}</div><div class="sub">ふだんは ${normal?Math.round(normal.v*100)+"%":"-"}（記録20人以上の日で比較）</div></div>
+      <div class="card"><div class="label">国別の直近の記録</div><div class="value" style="font-size:24px">${lastDate}</div><div class="sub">記録のある日は ${Object.keys(byD).length}日分。直近は記録が少なめです</div></div>`;
+    document.getElementById("country-note").textContent="月ごとの割合は、サンプルが50人以上ある月だけ出しています。";
+  }catch(e){
+    document.getElementById("country-note").textContent="国別データの読み込みに失敗しました。";
+  }
+}
+function renderHolidayList(){
+  const today=new Date(); today.setHours(0,0,0,0);
+  const items=[];
+  for(let i=0;i<90;i++){
+    const d=addDays(today,i), s=dstr(d);
+    if(JP_HOLIDAYS[s]) items.push(`<span class="badge jp">🇯🇵 ${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）${JP_HOLIDAYS[s]}</span>`);
+    if(US_HOLIDAYS[s]) items.push(`<span class="badge us">🇺🇸 ${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）${US_HOLIDAYS[s]}</span>`);
+    if(d.getMonth()===11&&d.getDate()===31) items.push(`<span class="badge event">🎉 12/31（${WD[d.getDay()]}）大晦日</span>`);
+  }
+  document.getElementById("holiday-list").innerHTML=items.join("")||"この先90日に祝日はありません。";
+}
+
+async function load(){
+const snap=await db.ref('entrance').get();
+const all=snap.exists()?snap.val():{};
+ROWS=Object.keys(all).sort().filter(d=>Array.isArray(all[d])).map(d=>enrich(d,all[d]));
+try{ WX=await fetchWeather();}catch(e){ WX={};}
+ROWS.forEach(r=>{ const w=nightWx(WX,r.dt); r.rain=w.rain; r.temp=w.temp; r.code=w.code;});
+computeFactors();
+renderLatest(); renderForecast(); renderFactors(); renderDaily(12); renderWeekday();
+rankTable("rank-in","tin"); rankTable("rank-peak","peakStay");
+renderDetail(ROWS[ROWS.length-1].date); renderSpecial(); renderHolidayList(); renderCountry();
+}
+load().catch(e=>{document.getElementById("latest-desc").textContent="読み込み失敗: "+e.message;});
+</script>
 </body>
 </html>

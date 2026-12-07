@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <title>エントランス集計ツール</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="apple-touch-icon" href="A_digital_2D_graphic_design_features_bold,_capital.png">
   <style>
     body { font-family: 'Noto Sans JP', sans-serif; margin: 0; background-color: #fafafa; }
     header { background: #eee; padding: 10px 20px; font-size: 20px; font-weight: bold; text-align: center; }
@@ -56,6 +55,7 @@
   </div>
 
   <div class="table-header">
+    <span id="save-status" style="margin-right:12px;color:#555;font-size:14px;"></span>
     <button onclick="resetData()">リセット</button>
   </div>
 
@@ -153,15 +153,12 @@ function renderTable() {
       outputDiv.textContent = text;
       copyText(text);
 
-      // その時間までのデータをクラウド保存（営業日で保存）
-      const partialData = data.slice(0, i + 1).map(d => ({ in: d.in, out: d.out }));
-      db.ref('entrance/' + eigyoDate + '/partial_' + i).set(partialData)
-        .then(() => console.log('クラウドに部分データを保存しました'))
-        .catch(e => console.error('部分保存失敗: ' + e));
-      // その営業日全体も保存
+      // その営業日全体を1回の set で保存（partial_* は全体保存で消えるため使わない）
+      const statusEl = document.getElementById('save-status');
+      statusEl.textContent = '保存中…'; statusEl.style.color = '#555';
       db.ref('entrance/' + eigyoDate).set(data)
-        .then(() => console.log('クラウドに全体データも保存しました'))
-        .catch(e => console.error('全体保存失敗: ' + e));
+        .then(() => { const t = new Date(); statusEl.textContent = '保存しました ' + String(t.getHours()).padStart(2,'0') + ':' + String(t.getMinutes()).padStart(2,'0'); })
+        .catch(e => { statusEl.textContent = '保存失敗: ' + e.message; statusEl.style.color = '#c00'; });
     };
     tdButton.appendChild(button); row.appendChild(tdButton);
 
