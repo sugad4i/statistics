@@ -7,23 +7,25 @@
   <style>
 body { font-family: 'Hiragino Sans','Noto Sans JP', sans-serif; margin: 0; background: #f1f5f9; color: #0f172a; font-size: 17px; }
 header { background: linear-gradient(135deg,#1d4ed8,#7c3aed); color: #fff; padding: 20px 16px; font-size: 24px; font-weight: 900; text-align: center; letter-spacing: 1px; }
-.page-title { display: flex; justify-content: space-between; align-items: center; margin: 20px; }
-.title-left { font-size: 20px; font-weight: bold; }
-.title-right { font-size: 12px; color: #666; }
-.date-container { text-align: center; margin: 16px 10px 12px; font-weight: 800; }
+.date-container { text-align: center; margin: 16px 10px 8px; font-weight: 800; }
 .date-container input { font-size: 16px; padding: 9px; border-radius: 10px; border: 2px solid #cbd5e1; }
+#save-target { text-align: center; font-weight: 900; font-size: 17px; margin: 4px 12px 6px; }
+#save-target.warn { color: #b45309; }
 .table-header { display: flex; justify-content: flex-end; align-items: center; margin: 0 12px 10px; }
 .table-header button, button { background: #2563eb; color: #fff; border: none; border-radius: 10px; padding: 10px 16px; font-size: 15px; font-weight: 800; cursor: pointer; min-height: 44px; }
 button:hover { background: #1d4ed8; }
 table { width: calc(100% - 24px); border-collapse: collapse; margin: 0 auto; box-shadow: 0 4px 18px rgba(15,23,42,.08); background: #fff; border-radius: 14px; overflow: hidden; }
 thead { background: #e0e7ff; }
 th, td { border: 1px solid #e2e8f0; padding: 9px 6px; text-align: center; }
+tr.now td { background: #fef9c3; }
+td.neg { color: #dc2626; font-weight: 900; }
 input[type='number'] { width: 64px; text-align: center; font-size: 16px; padding: 8px 4px; border-radius: 10px; border: 2px solid #cbd5e1; }
 .fixed { background: #eff6ff; font-weight: 800; }
 #output-area { margin: 22px 12px 0; }
 #output { margin-top: 10px; padding: 12px; border: 2px solid #e2e8f0; min-height: 80px; white-space: pre-wrap; background: #fff; font-size: 15px; border-radius: 12px; text-align: left; }
 main { padding-bottom: 48px; }
 a.back { display: inline-block; margin: 12px; font-weight: 800; color: #1d4ed8; text-decoration: none; font-size: 15px; }
+#copy-status { margin-left: 10px; font-weight: 800; color: #15803d; }
 </style>
 
   <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
@@ -55,6 +57,7 @@ a.back { display: inline-block; margin: 12px; font-weight: 800; color: #1d4ed8; 
   <div class="date-container">
     営業日：<input type="date" id="date-input">
   </div>
+  <div id="save-target"></div>
 
   <div class="table-header">
     <span id="save-status" style="margin-right:12px;color:#555;font-size:14px;"></span>
@@ -71,101 +74,179 @@ a.back { display: inline-block; margin: 12px; font-weight: 800; color: #1d4ed8; 
   </table>
 
   <div id="output-area">
-    <button onclick="copyOutput()">コピー</button>
+    <button onclick="copyOutput()">コピー</button><span id="copy-status"></span>
     <div id="output"></div>
   </div>
 </main>
 
 <script>
 const timeSlots = ["22:00-23:00", "23:00-24:00", "24:00-1:00", "1:00-2:00", "2:00-3:00", "3:00-4:00", "4:00-4:30"];
-let data = JSON.parse(localStorage.getItem('entranceData')) || timeSlots.map(() => ({in: '', out: ''}));
+const WD = ["日", "月", "火", "水", "木", "金", "土"];
 const tbody = document.getElementById('table-body');
 const outputDiv = document.getElementById('output');
 const dateInput = document.getElementById('date-input');
+const statusEl = document.getElementById('save-status');
+const targetEl = document.getElementById('save-target');
 
-// 営業日を取得（22:00～翌4:30を1営業日とする）
-function getEigyoDate(dateObj = new Date()) {
-  // 4:30までを前日扱い
-  const hour = dateObj.getHours();
-  const min = dateObj.getMinutes();
-  if (hour < 5 || (hour === 4 && min <= 30)) {
-    // 前日
-    dateObj.setDate(dateObj.getDate() - 1);
-  }
-  const yyyy = dateObj.getFullYear();
-  const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
-  const dd = String(dateObj.getDate()).padStart(2, '0');
+const num = v => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : 0; };
+const blank = () => timeSlots.map(() => ({ in: '', out: '' }));
+
+// 営業日を取得（22:00～翌5:00を1営業日とし、5:00までは前日扱い）
+function getEigyoDate(now = new Date()) {
+  const d = new Date(now.getTime());
+  if (d.getHours() < 5) d.setDate(d.getDate() - 1);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
 }
 
-function setDefaultDate() {
-  // デフォルトで営業日をセット
-  dateInput.value = getEigyoDate();
+function draftKey(eigyoDate) { return 'entranceData_' + eigyoDate; }
+
+function loadDraft(eigyoDate) {
+  try {
+    const raw = localStorage.getItem(draftKey(eigyoDate)) || localStorage.getItem('entranceData');
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (Array.isArray(parsed) && parsed.length === timeSlots.length) return parsed;
+  } catch (e) { /* 下書きが壊れていれば空から */ }
+  return blank();
+}
+
+let eigyoDate = getEigyoDate();
+let data = loadDraft(eigyoDate);
+
+function saveDraft() {
+  try { localStorage.setItem(draftKey(eigyoDate), JSON.stringify(data)); } catch (e) { /* 保存できなくても入力は続行 */ }
+}
+
+function totals() {
+  let inTotal = 0, outTotal = 0;
+  data.forEach(d => { inTotal += num(d.in); outTotal += num(d.out); });
+  return { inTotal, outTotal };
+}
+
+function currentSlotIndex(now = new Date()) {
+  const h = now.getHours(), m = now.getMinutes();
+  if (h === 22) return 0;
+  if (h === 23) return 1;
+  if (h === 0) return 2;
+  if (h === 1) return 3;
+  if (h === 2) return 4;
+  if (h === 3) return 5;
+  if (h === 4 && m < 30) return 6;
+  return -1;
+}
+
+function renderTarget() {
+  const d = new Date(eigyoDate + 'T00:00:00');
+  const label = `${d.getMonth() + 1}月${d.getDate()}日（${WD[d.getDay()]}）の営業`;
+  const now = new Date();
+  const offHours = currentSlotIndex(now) === -1 && now.getHours() >= 5 && now.getHours() < 22;
+  if (dateInput.value && dateInput.value !== eigyoDate) {
+    targetEl.textContent = `保存先は ${label} です（日付欄とは違います）`;
+    targetEl.className = 'warn';
+  } else if (offHours) {
+    targetEl.textContent = `営業時間外です。保存先は ${label} になります`;
+    targetEl.className = 'warn';
+  } else {
+    targetEl.textContent = `保存先： ${label}`;
+    targetEl.className = '';
+  }
 }
 
 function renderTable() {
   tbody.innerHTML = '';
   let inTotal = 0, outTotal = 0;
+  const nowIdx = currentSlotIndex();
 
   timeSlots.forEach((slot, i) => {
     const row = document.createElement('tr');
-    const tdTime = document.createElement('td'); tdTime.textContent = slot; row.appendChild(tdTime);
+    if (i === nowIdx) row.className = 'now';
+    const tdTime = document.createElement('td'); tdTime.textContent = slot + (i === nowIdx ? ' ←今' : ''); row.appendChild(tdTime);
 
     const tdIn = document.createElement('td');
-    const inputIn = document.createElement('input'); inputIn.type = 'number'; inputIn.value = data[i].in;
-    inputIn.onchange = () => { data[i].in = Number(inputIn.value); saveData(); renderTable(); };
+    const inputIn = document.createElement('input');
+    inputIn.type = 'number'; inputIn.inputMode = 'numeric'; inputIn.min = '0'; inputIn.value = data[i].in;
+    inputIn.oninput = () => { data[i].in = inputIn.value === '' ? '' : Number(inputIn.value); saveDraft(); updateTotals(); };
     tdIn.appendChild(inputIn); row.appendChild(tdIn);
 
     const tdOut = document.createElement('td');
-    const inputOut = document.createElement('input'); inputOut.type = 'number'; inputOut.value = data[i].out;
-    inputOut.onchange = () => { data[i].out = Number(inputOut.value); saveData(); renderTable(); };
+    const inputOut = document.createElement('input');
+    inputOut.type = 'number'; inputOut.inputMode = 'numeric'; inputOut.min = '0'; inputOut.value = data[i].out;
+    inputOut.oninput = () => { data[i].out = inputOut.value === '' ? '' : Number(inputOut.value); saveDraft(); updateTotals(); };
     tdOut.appendChild(inputOut); row.appendChild(tdOut);
 
-    inTotal += Number(data[i].in) || 0;
-    outTotal += Number(data[i].out) || 0;
+    inTotal += num(data[i].in);
+    outTotal += num(data[i].out);
     const stay = inTotal - outTotal;
     const stayRate = inTotal > 0 ? Math.round((stay / inTotal) * 100) : 0;
 
-    const tdInSum = document.createElement('td'); tdInSum.textContent = inTotal; tdInSum.classList.add('fixed'); row.appendChild(tdInSum);
-    const tdOutSum = document.createElement('td'); tdOutSum.textContent = outTotal; tdOutSum.classList.add('fixed'); row.appendChild(tdOutSum);
-    const tdStay = document.createElement('td'); tdStay.textContent = stay; tdStay.classList.add('fixed'); row.appendChild(tdStay);
-    const tdStayRate = document.createElement('td'); tdStayRate.textContent = stayRate + '%'; tdStayRate.classList.add('fixed'); row.appendChild(tdStayRate);
+    const tdInSum = document.createElement('td'); tdInSum.textContent = inTotal; tdInSum.classList.add('fixed'); tdInSum.dataset.role = 'inSum'; row.appendChild(tdInSum);
+    const tdOutSum = document.createElement('td'); tdOutSum.textContent = outTotal; tdOutSum.classList.add('fixed'); tdOutSum.dataset.role = 'outSum'; row.appendChild(tdOutSum);
+    const tdStay = document.createElement('td'); tdStay.textContent = stay; tdStay.classList.add('fixed'); tdStay.dataset.role = 'stay'; if (stay < 0) tdStay.classList.add('neg'); row.appendChild(tdStay);
+    const tdStayRate = document.createElement('td'); tdStayRate.textContent = stayRate + '%'; tdStayRate.classList.add('fixed'); tdStayRate.dataset.role = 'stayRate'; row.appendChild(tdStayRate);
 
-// ...existing code...
     const tdButton = document.createElement('td');
     const button = document.createElement('button'); button.textContent = '出力';
-    button.onclick = () => {
-      // その時点までの合計を再計算
-      let inTotalLocal = 0, outTotalLocal = 0;
-      for (let j = 0; j <= i; j++) {
-        inTotalLocal += Number(data[j].in) || 0;
-        outTotalLocal += Number(data[j].out) || 0;
-      }
-      const stayLocal = inTotalLocal - outTotalLocal;
-      const stayRateLocal = inTotalLocal > 0 ? Math.round((stayLocal / inTotalLocal) * 100) : 0;
-
-      const inSingle = String(data[i].in || 0).padStart(2, ' ');
-      const outSingle = String(data[i].out || 0).padStart(2, ' ');
-      const inTotalStr = String(inTotalLocal).padStart(3, ' ');
-      const outTotalStr = String(outTotalLocal).padStart(3, ' ');
-      const now = new Date();
-      const eigyoDate = getEigyoDate(now); // 送信時の営業日
-      const formattedDate = eigyoDate.replace(/-/g, '/');
-      const text = `${formattedDate}\n${slot}\nin  ${inSingle}人 計${inTotalStr}人\nout ${outSingle}人 計${outTotalStr}人\n滞在率${stayRateLocal}%`;
-      outputDiv.textContent = text;
-      copyText(text);
-
-      // その営業日全体を1回の set で保存（partial_* は全体保存で消えるため使わない）
-      const statusEl = document.getElementById('save-status');
-      statusEl.textContent = '保存中…'; statusEl.style.color = '#555';
-      db.ref('entrance/' + eigyoDate).set(data)
-        .then(() => { const t = new Date(); statusEl.textContent = '保存しました ' + String(t.getHours()).padStart(2,'0') + ':' + String(t.getMinutes()).padStart(2,'0'); })
-        .catch(e => { statusEl.textContent = '保存失敗: ' + e.message; statusEl.style.color = '#c00'; });
-    };
+    button.onclick = () => outputSlot(i);
     tdButton.appendChild(button); row.appendChild(tdButton);
 
     tbody.appendChild(row);
   });
+}
+
+// 入力のたびに合計だけ更新する（表を作り直さないので入力位置がずれない）
+function updateTotals() {
+  let inTotal = 0, outTotal = 0;
+  [...tbody.rows].forEach((row, i) => {
+    inTotal += num(data[i].in);
+    outTotal += num(data[i].out);
+    const stay = inTotal - outTotal;
+    row.querySelector('[data-role="inSum"]').textContent = inTotal;
+    row.querySelector('[data-role="outSum"]').textContent = outTotal;
+    const stayTd = row.querySelector('[data-role="stay"]');
+    stayTd.textContent = stay;
+    stayTd.classList.toggle('neg', stay < 0);
+    row.querySelector('[data-role="stayRate"]').textContent = (inTotal > 0 ? Math.round((stay / inTotal) * 100) : 0) + '%';
+  });
+}
+
+async function outputSlot(i) {
+  let inTotalLocal = 0, outTotalLocal = 0;
+  for (let j = 0; j <= i; j++) {
+    inTotalLocal += num(data[j].in);
+    outTotalLocal += num(data[j].out);
+  }
+  const stayLocal = inTotalLocal - outTotalLocal;
+  const stayRateLocal = inTotalLocal > 0 ? Math.round((stayLocal / inTotalLocal) * 100) : 0;
+
+  const inSingle = String(num(data[i].in)).padStart(2, ' ');
+  const outSingle = String(num(data[i].out)).padStart(2, ' ');
+  const inTotalStr = String(inTotalLocal).padStart(3, ' ');
+  const outTotalStr = String(outTotalLocal).padStart(3, ' ');
+  const formattedDate = eigyoDate.replace(/-/g, '/');
+  const text = `${formattedDate}\n${timeSlots[i]}\nin  ${inSingle}人 計${inTotalStr}人\nout ${outSingle}人 計${outTotalStr}人\n滞在率${stayRateLocal}%`;
+  outputDiv.textContent = text;
+  copyText(text);
+
+  // 上書き事故防止: クラウド側の合計が今の入力より多ければ確認する
+  const payload = data.map(d => ({ in: num(d.in), out: num(d.out) }));
+  try {
+    const snap = await db.ref('entrance/' + eigyoDate).get();
+    if (snap.exists() && Array.isArray(snap.val())) {
+      const dbIn = snap.val().reduce((a, d) => a + num(d && d.in), 0);
+      const myIn = totals().inTotal;
+      if (dbIn > myIn) {
+        const ok = confirm(`クラウドには合計${dbIn}人の記録があります。今の入力（合計${myIn}人）で上書きしますか？\n（別の端末で入力した分が消える可能性があります）`);
+        if (!ok) { statusEl.textContent = '上書きをやめました'; statusEl.style.color = '#b45309'; return; }
+      }
+    }
+  } catch (e) { /* 確認できなくても保存自体は試みる */ }
+
+  statusEl.textContent = '保存中…'; statusEl.style.color = '#555';
+  db.ref('entrance/' + eigyoDate).set(payload)
+    .then(() => { const t = new Date(); statusEl.textContent = '保存しました ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); statusEl.style.color = '#15803d'; })
+    .catch(e => { statusEl.textContent = '保存失敗: ' + e.message; statusEl.style.color = '#c00'; });
 }
 
 function copyOutput() {
@@ -175,28 +256,73 @@ function copyOutput() {
 }
 
 function copyText(text) {
-  navigator.clipboard.writeText(text)
-    .then(() => alert('コピーしました！'))
-    .catch(err => alert('コピー失敗：' + err));
-}
-
-function saveData() {
-  localStorage.setItem('entranceData', JSON.stringify(data));
-}
-
-function resetData() {
-  if (confirm('新しい営業日のデータを入力しますか？')) {
-    localStorage.removeItem('entranceData');
-    data = timeSlots.map(() => ({in: '', out: ''}));
-    setDefaultDate();
-    renderTable();
-    outputDiv.textContent = '';
-    alert('データをリセットしました！');
+  const cs = document.getElementById('copy-status');
+  const done = () => { cs.textContent = 'コピーしました'; setTimeout(() => cs.textContent = '', 2000); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => { cs.textContent = 'コピー失敗。下の文を選択してコピーしてください'; cs.style.color = '#c00'; });
+  } else {
+    cs.textContent = 'コピー失敗。下の文を選択してコピーしてください'; cs.style.color = '#c00';
   }
 }
 
-setDefaultDate();
-renderTable();
+function resetData() {
+  if (confirm('新しい営業日のデータを入力しますか？\n（この端末の下書きを消します。クラウドの記録は消えません）')) {
+    try { localStorage.removeItem(draftKey(eigyoDate)); localStorage.removeItem('entranceData'); } catch (e) {}
+    data = blank();
+    eigyoDate = getEigyoDate();
+    dateInput.value = eigyoDate;
+    renderTarget();
+    renderTable();
+    outputDiv.textContent = '';
+    statusEl.textContent = 'リセットしました';
+    statusEl.style.color = '#555';
+  }
+}
+
+dateInput.addEventListener('change', renderTarget);
+
+// 開いたときにクラウドの記録を読み込む（別の端末で入れた分も引き継げる）
+async function init() {
+  dateInput.value = eigyoDate;
+  renderTarget();
+  renderTable();
+  try {
+    const snap = await db.ref('entrance/' + eigyoDate).get();
+    if (snap.exists() && Array.isArray(snap.val())) {
+      const dbData = timeSlots.map((_, i) => ({ in: num(snap.val()[i] && snap.val()[i].in) || '', out: num(snap.val()[i] && snap.val()[i].out) || '' }));
+      const dbIn = dbData.reduce((a, d) => a + num(d.in), 0);
+      const myIn = totals().inTotal;
+      if (dbIn >= myIn) {
+        data = dbData;
+        saveDraft();
+        renderTable();
+        statusEl.textContent = 'クラウドの記録を読み込みました';
+        statusEl.style.color = '#555';
+      } else {
+        statusEl.textContent = 'この端末の下書きを表示中（クラウドより新しい入力があります）';
+        statusEl.style.color = '#b45309';
+      }
+    }
+  } catch (e) {
+    statusEl.textContent = 'クラウドに接続できません。下書きで入力できます';
+    statusEl.style.color = '#b45309';
+  }
+}
+
+init();
+// 1分ごとに表示を整える。入力中は表を作り直さない（入力位置がずれるため）
+setInterval(() => {
+  const nowEigyo = getEigyoDate();
+  if (nowEigyo !== eigyoDate) {
+    eigyoDate = nowEigyo;
+    data = loadDraft(eigyoDate);
+    dateInput.value = eigyoDate;
+    init();
+    return;
+  }
+  renderTarget();
+  if (!document.activeElement || document.activeElement.tagName !== 'INPUT') renderTable();
+}, 60000);
 </script>
 
 </body>
