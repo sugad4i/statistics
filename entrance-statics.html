@@ -158,6 +158,20 @@ details summary{font-weight:900;font-size:17px;cursor:pointer;padding:8px 0}
 </form>
 </details>
 </section>
+
+<section>
+<h2>CSVで書き出す</h2>
+<div class="desc">期間を選んで、1日1行のCSVをダウンロードできます。Excelでそのまま開けます。</div>
+<label>開始日 <input type="date" id="csv-from"></label>
+<label style="margin-left:10px">終了日 <input type="date" id="csv-to"></label>
+<div style="margin-top:10px">
+<button class="copybtn" data-csv-range="30">直近30日</button>
+<button class="copybtn" data-csv-range="90">直近90日</button>
+<button class="copybtn" data-csv-range="all">全期間</button>
+</div>
+<p class="note" id="csv-summary" style="margin-top:10px"></p>
+<button class="copybtn" id="csv-download" style="margin-top:6px">CSVをダウンロード</button>
+</section>
 </main>
 <script>
 const firebaseConfig = {
@@ -447,6 +461,60 @@ document.getElementById("special-table").innerHTML="<tr><th>営業日</th><th>�
 rs.map(r=>`<tr><td>${r.date}（${WD[r.wd]}）</td><td>${fmt(r.tin)}人</td><td>${fmt(r.peakStay)}人（${SLOT_END[r.peakStaySlot]}ごろ）</td></tr>`).join("");
 }
 
+function csvRows(){
+const from=document.getElementById("csv-from").value, to=document.getElementById("csv-to").value;
+return ROWS.filter(r=>(!from||r.date>=from)&&(!to||r.date<=to));
+}
+function csvSummary(){
+const rs=csvRows();
+const tin=rs.reduce((a,r)=>a+r.tin,0);
+document.getElementById("csv-summary").textContent=rs.length?`対象は ${rs.length}日分（入った人数の合計 ${fmt(tin)}人）です。`:"対象の記録がありません。期間を変えてみてください。";
+}
+function buildCsv(){
+const head=["営業日","曜日","入った人数","出た人数","一番混んだ人数","一番混んだ時刻","入場が一番多かった時間帯","その時間帯の入場数",
+...SLOTS.flatMap(s=>[s+" IN",s+" OUT"]),"その夜の雨(mm)","その夜の平均気温(℃)","メモ"];
+const esc=v=>{const s=String(v??""); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
+const lines=[head.map(esc).join(",")];
+csvRows().forEach(r=>{
+const memo=[];
+const sp=specialPeriod(r.dt); if(sp)memo.push(sp);
+if(JP_HOLIDAYS[r.date])memo.push("日本の祝日");
+else if(JP_HOLIDAYS[dstr(addDays(r.dt,1))])memo.push("日本の祝前日");
+if(US_HOLIDAYS[r.date])memo.push("アメリカの祝日");
+else if(US_HOLIDAYS[dstr(addDays(r.dt,1))])memo.push("アメリカの祝前日");
+if(isUsPayday(r.dt))memo.push("アメリカの給料日");
+if(r.wd===1||r.wd===2)memo.push("特別営業");
+const tout=r.outs.reduce((a,b)=>a+b,0);
+lines.push([r.date,WD[r.wd],r.tin,tout,r.peakStay,SLOT_END[r.peakStaySlot],SLOTS[r.peakInSlot],r.peakIn,
+...r.ins.flatMap((v,i)=>[v,r.outs[i]]),
+r.rain==null?"":r.rain.toFixed(1), r.temp==null?"":r.temp.toFixed(1), memo.join("・")].map(esc).join(","));
+});
+return lines.join("\r\n");
+}
+function initCsv(){
+const from=document.getElementById("csv-from"), to=document.getElementById("csv-to");
+if(!ROWS.length)return;
+from.min=to.min=ROWS[0].date; from.max=to.max=ROWS[ROWS.length-1].date;
+from.value=ROWS[0].date; to.value=ROWS[ROWS.length-1].date;
+const setRange=days=>{
+to.value=ROWS[ROWS.length-1].date;
+from.value=days==="all"?ROWS[0].date:dstr(addDays(parseD(to.value),-(Number(days)-1)));
+csvSummary();
+};
+document.querySelectorAll("[data-csv-range]").forEach(b=>b.addEventListener("click",()=>setRange(b.dataset.csvRange)));
+from.addEventListener("change",csvSummary); to.addEventListener("change",csvSummary);
+document.getElementById("csv-download").addEventListener("click",()=>{
+if(!csvRows().length){alert("対象の記録がありません");return;}
+const blob=new Blob(["\uFEFF"+buildCsv()],{type:"text/csv;charset=utf-8"});
+const a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download=`ghost-entrance_${from.value}_${to.value}.csv`;
+a.click();
+setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+});
+csvSummary();
+}
+
 function loadEditTable(){
 const date=document.getElementById('edit-date').value; if(!date)return;
 db.ref('entrance/'+date).get().then(snap=>{
@@ -547,7 +615,7 @@ ROWS.forEach(r=>{ const w=nightWx(WX,r.dt); r.rain=w.rain; r.temp=w.temp; r.code
 computeFactors();
 renderLatest(); renderForecast(); renderFactors(); renderDaily(12); renderWeekday();
 rankTable("rank-in","tin"); rankTable("rank-peak","peakStay");
-renderDetail(ROWS[ROWS.length-1].date); renderSpecial(); renderHolidayList(); renderCountry();
+renderDetail(ROWS[ROWS.length-1].date); renderSpecial(); renderHolidayList(); renderCountry(); initCsv();
 }
 load().catch(e=>{document.getElementById("latest-desc").textContent="読み込み失敗: "+e.message;});
 </script>
