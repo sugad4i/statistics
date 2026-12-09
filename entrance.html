@@ -396,6 +396,73 @@ setInterval(() => {
   renderTarget();
   if (!document.activeElement || document.activeElement.tagName !== 'INPUT') renderTable();
 }, 60000);
+<script>window.__surveyPage="entrance";</script>
+<script>
+// ===== スタッフ向け操作感アンケート（期間限定ポップアップ） =====
+// 2026-12-12〜2027-01-01 の3週間、同じ端末では週1回だけ表示する
+(function(){
+const SURVEY_START="2026-12-12", SURVEY_END="2027-01-02"; // 終了日は含まない
+const PAGE_NAME=window.__surveyPage||"entrance";
+const KEY="ghostSurvey";
+const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+const addDaysStr=(ds,n)=>{const d=new Date(ds+"T00:00:00");d.setDate(d.getDate()+n);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+function loadState(){try{return JSON.parse(localStorage.getItem(KEY))||{};}catch(e){return{};}}
+function saveState(s){try{localStorage.setItem(KEY,JSON.stringify(s));}catch(e){}}
+function shouldShow(){
+const t=todayStr();
+if(t<SURVEY_START||t>=SURVEY_END)return false;
+const s=loadState();
+if(s.doneUntil&&t<s.doneUntil)return false;
+if(s.snoozeUntil&&t<s.snoozeUntil)return false;
+return true;
+}
+const RATINGS=[[5,"とても使いやすい"],[4,"使いやすい"],[3,"ふつう"],[2,"使いにくい"],[1,"とても使いにくい"]];
+function show(){
+let rating=null;
+const overlay=document.createElement("div");
+overlay.style.cssText="position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px";
+const box=document.createElement("div");
+box.style.cssText="background:#fff;color:#0f172a;border-radius:16px;max-width:440px;width:100%;padding:22px 20px;font-family:'Hiragino Sans','Noto Sans JP',sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.3)";
+box.innerHTML=`
+<div style="font-size:19px;font-weight:900;margin-bottom:6px">入力ページの使い心地を教えてください</div>
+<div style="font-size:14px;color:#475569;margin-bottom:14px">改善のために、週に1回だけお聞きしています。1分で終わります。</div>
+<div style="font-weight:800;margin-bottom:8px">使いやすさはどうですか？</div>
+<div id="sv-ratings" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px"></div>
+<div style="font-weight:800;margin-bottom:8px">困っていること・直してほしいところ（あれば）</div>
+<textarea id="sv-comment" rows="3" style="width:100%;box-sizing:border-box;font-size:16px;padding:10px;border:2px solid #cbd5e1;border-radius:10px" placeholder="例：ボタンを押し間違えやすい、文字が小さい など"></textarea>
+<div id="sv-msg" style="color:#c00;font-weight:800;min-height:20px;margin-top:6px"></div>
+<div style="display:flex;gap:10px;margin-top:10px">
+<button id="sv-send" style="flex:1;background:#2563eb;color:#fff;border:none;border-radius:10px;padding:12px;font-size:16px;font-weight:800;min-height:48px">送信する</button>
+<button id="sv-later" style="background:#e2e8f0;color:#0f172a;border:none;border-radius:10px;padding:12px 16px;font-size:15px;font-weight:800;min-height:48px">あとで</button>
+</div>`;
+overlay.appendChild(box);
+document.body.appendChild(overlay);
+const ratingsEl=box.querySelector("#sv-ratings");
+RATINGS.forEach(([v,label])=>{
+const b=document.createElement("button");
+b.type="button"; b.textContent=label;
+b.style.cssText="background:#e2e8f0;color:#0f172a;border:none;border-radius:10px;padding:10px 12px;font-size:15px;font-weight:800;min-height:44px";
+b.onclick=()=>{rating=v;[...ratingsEl.children].forEach(x=>{x.style.background="#e2e8f0";x.style.color="#0f172a";});b.style.background="#2563eb";b.style.color="#fff";};
+ratingsEl.appendChild(b);
+});
+const close=()=>overlay.remove();
+box.querySelector("#sv-later").onclick=()=>{const s=loadState();s.snoozeUntil=addDaysStr(todayStr(),1);saveState(s);close();};
+box.querySelector("#sv-send").onclick=()=>{
+const msg=box.querySelector("#sv-msg");
+if(!rating){msg.textContent="使いやすさを選んでください";return;}
+const comment=box.querySelector("#sv-comment").value.trim();
+const payload={page:PAGE_NAME,rating,ratingLabel:RATINGS.find(r=>r[0]===rating)[1],comment,at:new Date().toISOString()};
+db.ref("feedback").push(payload).then(()=>{
+const s=loadState();s.doneUntil=addDaysStr(todayStr(),7);delete s.snoozeUntil;saveState(s);
+box.innerHTML='<div style="font-size:19px;font-weight:900;text-align:center;padding:18px 0">ありがとうございました！</div>';
+setTimeout(close,1600);
+}).catch(()=>{msg.textContent="送信できませんでした。電波のいいところでもう一度お願いします";});
+};
+}
+window.__surveyShouldShow=shouldShow;
+if(shouldShow())setTimeout(show,2500);
+})();
+
 </script>
 
 </body>
