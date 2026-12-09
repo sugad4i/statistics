@@ -11,6 +11,9 @@ header { background: linear-gradient(135deg,#1d4ed8,#7c3aed); color: #fff; paddi
 .date-container input { font-size: 16px; padding: 9px; border-radius: 10px; border: 2px solid #cbd5e1; }
 #save-target { text-align: center; font-weight: 900; font-size: 17px; margin: 4px 12px 6px; }
 #save-target.warn { color: #b45309; }
+.weather-row { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 12px 4px; font-weight: 800; }
+.weather-row button { background: #e2e8f0; color: #0f172a; padding: 10px 14px; }
+.weather-row button.on { background: #2563eb; color: #fff; }
 .table-header { display: flex; justify-content: flex-end; align-items: center; margin: 0 12px 10px; }
 .table-header button, button { background: #2563eb; color: #fff; border: none; border-radius: 10px; padding: 10px 16px; font-size: 15px; font-weight: 800; cursor: pointer; min-height: 44px; }
 button:hover { background: #1d4ed8; }
@@ -58,6 +61,10 @@ a.back { display: inline-block; margin: 12px; font-weight: 800; color: #1d4ed8; 
     営業日：<input type="date" id="date-input">
   </div>
   <div id="save-target"></div>
+
+  <div class="weather-row" id="weather-row">
+    <span>天気：</span>
+  </div>
 
   <div class="table-header">
     <span id="save-status" style="margin-right:12px;color:#555;font-size:14px;"></span>
@@ -116,6 +123,49 @@ function loadDraft(eigyoDate) {
 let selectedDate = getEigyoDate();
 let manualDate = false;
 let data = loadDraft(selectedDate);
+
+const WEATHERS = ['超晴', '快晴', 'くもり', '小雨', '大雨'];
+let weatherVal = '';
+try { weatherVal = localStorage.getItem('entranceWeather_' + selectedDate) || ''; } catch (e) { weatherVal = ''; }
+
+function renderWeather() {
+  const row = document.getElementById('weather-row');
+  row.innerHTML = '<span>天気：</span>';
+  WEATHERS.forEach(w => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = w;
+    if (w === weatherVal) b.className = 'on';
+    b.onclick = () => setWeather(w === weatherVal ? '' : w);
+    row.appendChild(b);
+  });
+}
+
+function setWeather(w) {
+  weatherVal = w;
+  renderWeather();
+  try {
+    if (w) localStorage.setItem('entranceWeather_' + selectedDate, w);
+    else localStorage.removeItem('entranceWeather_' + selectedDate);
+  } catch (e) { /* 下書き保存に失敗してもクラウド保存は試みる */ }
+  const ref = db.ref('entrance_weather/' + selectedDate);
+  const p = w ? ref.set(w) : ref.remove();
+  p.then(() => { statusEl.textContent = w ? `天気「${w}」を保存しました` : '天気の記録を消しました'; statusEl.style.color = '#15803d'; })
+   .catch(e => { statusEl.textContent = '天気の保存失敗: ' + e.message; statusEl.style.color = '#c00'; });
+}
+
+async function loadWeather(date) {
+  try { weatherVal = localStorage.getItem('entranceWeather_' + date) || ''; } catch (e) { weatherVal = ''; }
+  renderWeather();
+  try {
+    const snap = await db.ref('entrance_weather/' + date).get();
+    if (snap.exists() && WEATHERS.includes(snap.val())) {
+      weatherVal = snap.val();
+      try { localStorage.setItem('entranceWeather_' + date, weatherVal); } catch (e) {}
+      renderWeather();
+    }
+  } catch (e) { /* 接続できないときは下書きのまま */ }
+}
 
 function saveDraft() {
   try { localStorage.setItem(draftKey(selectedDate), JSON.stringify(data)); } catch (e) { /* 保存できなくても入力は続行 */ }
@@ -232,7 +282,7 @@ async function outputSlot(i) {
   const inTotalStr = String(inTotalLocal).padStart(3, ' ');
   const outTotalStr = String(outTotalLocal).padStart(3, ' ');
   const formattedDate = selectedDate.replace(/-/g, '/');
-  const text = `${formattedDate}\n${timeSlots[i]}\nin  ${inSingle}人 計${inTotalStr}人\nout ${outSingle}人 計${outTotalStr}人\n滞在率${stayRateLocal}%`;
+  const text = `${formattedDate}\n${timeSlots[i]}\nin  ${inSingle}人 計${inTotalStr}人\nout ${outSingle}人 計${outTotalStr}人\n滞在率${stayRateLocal}%` + (weatherVal ? `\n天気：${weatherVal}` : '');
   outputDiv.textContent = text;
   copyText(text);
 
@@ -279,13 +329,16 @@ function copyText(text) {
 }
 
 function resetData() {
-  if (confirm('新しい営業日のデータを入力しますか？\n（今夜の営業日に戻して、この端末の下書きを消します。クラウドの記録は消えません）')) {
+  if (confirm('新しい営業日のデータを入力しますか？\n（今夜の営業日に戻して、この端末の下書きと天気の選択を消します。クラウドの人数の記録は消えません）')) {
     manualDate = false;
     selectedDate = getEigyoDate();
-    try { localStorage.removeItem(draftKey(selectedDate)); localStorage.removeItem('entranceData'); } catch (e) {}
+    try { localStorage.removeItem(draftKey(selectedDate)); localStorage.removeItem('entranceData'); localStorage.removeItem('entranceWeather_' + selectedDate); } catch (e) {}
     data = blank();
+    weatherVal = '';
+    db.ref('entrance_weather/' + selectedDate).remove().catch(() => {});
     dateInput.value = selectedDate;
     renderTarget();
+    renderWeather();
     renderTable();
     outputDiv.textContent = '';
     statusEl.textContent = 'リセットしました（保存するまでクラウドは変わりません）';
@@ -305,6 +358,7 @@ async function loadForDate(date) {
   data = loadDraft(date);
   renderTarget();
   renderTable();
+  loadWeather(date);
   try {
     const snap = await db.ref('entrance/' + date).get();
     if (snap.exists() && Array.isArray(snap.val())) {

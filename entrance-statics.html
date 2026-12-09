@@ -343,7 +343,7 @@ document.getElementById("latest-cards").innerHTML=`
 <div class="card"><div class="label">入った人数</div><div class="value">${fmt(r.tin)}人</div><div class="sub">${pctTxt(r.tin,BASE[r.wd])}<br>いつもの${WD[r.wd]}曜は約${fmt(BASE[r.wd])}人${prev?`<br>前週は${fmt(prev.tin)}人`:""}</div></div>
 <div class="card peak-stay"><div class="label">一番混んだ時刻（滞在ピーク）</div><div class="value">${fmt(r.peakStay)}人</div><div class="sub">${SLOT_END[r.peakStaySlot]}ごろ（${SLOTS[r.peakStaySlot]}）</div></div>
 <div class="card peak-in"><div class="label">一番入った1時間（入場ピーク）</div><div class="value">${SLOTS[r.peakInSlot]}</div><div class="sub">${fmt(r.peakIn)}人が入りました</div></div>
-<div class="card"><div class="label">その夜の天気（大阪）</div><div class="value">${wxIcon({rain:r.rain,code:r.code})}</div><div class="sub">${r.rain==null?"記録なし":`雨 ${r.rain.toFixed(1)}mm ／ 約${Math.round(r.temp)}℃`}</div></div>`;
+<div class="card"><div class="label">その夜の天気（大阪）</div><div class="value">${r.weatherStaff?r.weatherStaff:wxIcon({rain:r.rain,code:r.code})}</div><div class="sub">${r.weatherStaff?"スタッフの記録 ／ ":""}${r.rain==null?"記録なし":`雨 ${r.rain.toFixed(1)}mm ／ 約${Math.round(r.temp)}℃`}</div></div>`;
 document.getElementById("latest-badges").innerHTML=badgesHtml(r.dt,r.rain);
 }
 
@@ -443,7 +443,7 @@ const r=ROWS.find(x=>x.date===date)||ROWS[ROWS.length-1];
 let h="<tr><th>時間帯</th><th>入った</th><th>出た</th><th>入った合計</th><th>店にいる人数</th></tr>"; let cum=0;
 SLOTS.forEach((s,i)=>{cum+=r.ins[i]; h+=`<tr${i===r.peakStaySlot?' style="background:#fef9c3"':''}><td>${s}</td><td>${fmt(r.ins[i])}</td><td>${fmt(r.outs[i])}</td><td>${fmt(cum)}</td><td>${fmt(r.stay[i])}</td></tr>`;});
 document.getElementById("detail-table").innerHTML=h;
-document.getElementById("detail-badges").innerHTML=badgesHtml(r.dt,r.rain);
+document.getElementById("detail-badges").innerHTML=badgesHtml(r.dt,r.rain)+(r.weatherStaff?`<span class="badge">天気：${r.weatherStaff}（スタッフ記録）</span>`:"");
 const prev=[...ROWS].reverse().find(x=>x.wd===r.wd&&x.date<r.date);
 const p=Math.round((r.tin/BASE[r.wd]-1)*100);
 document.getElementById("report").textContent=
@@ -451,7 +451,7 @@ document.getElementById("report").textContent=
 入った人数 ${fmt(r.tin)}人（いつもの${WD[r.wd]}曜より ${p>=0?"+":""}${p}%${prev?`／前週 ${fmt(prev.tin)}人`:""}）
 一番混んだ時刻 ${SLOT_END[r.peakStaySlot]}ごろ（${fmt(r.peakStay)}人）
 一番入った1時間 ${SLOTS[r.peakInSlot]}（${fmt(r.peakIn)}人）
-天気 ${wxIcon({rain:r.rain,code:r.code})} ${r.rain==null?"":`雨${r.rain.toFixed(1)}mm・約${Math.round(r.temp)}℃`}`;
+天気 ${r.weatherStaff?r.weatherStaff+"（スタッフ記録）・":""}${wxIcon({rain:r.rain,code:r.code})} ${r.rain==null?"":`雨${r.rain.toFixed(1)}mm・約${Math.round(r.temp)}℃`}`;
 document.getElementById("detail-date").value=r.date;
 }
 function renderSpecial(){
@@ -472,7 +472,7 @@ document.getElementById("csv-summary").textContent=rs.length?`対象は ${rs.len
 }
 function buildCsv(){
 const head=["営業日","曜日","入った人数","出た人数","一番混んだ人数","一番混んだ時刻","入場が一番多かった時間帯","その時間帯の入場数",
-...SLOTS.flatMap(s=>[s+" IN",s+" OUT"]),"その夜の雨(mm)","その夜の平均気温(℃)","メモ"];
+...SLOTS.flatMap(s=>[s+" IN",s+" OUT"]),"その夜の雨(mm)","その夜の平均気温(℃)","天気（スタッフ記録）","メモ"];
 const esc=v=>{const s=String(v??""); return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;};
 const lines=[head.map(esc).join(",")];
 csvRows().forEach(r=>{
@@ -487,7 +487,7 @@ if(r.wd===1||r.wd===2)memo.push("特別営業");
 const tout=r.outs.reduce((a,b)=>a+b,0);
 lines.push([r.date,WD[r.wd],r.tin,tout,r.peakStay,SLOT_END[r.peakStaySlot],SLOTS[r.peakInSlot],r.peakIn,
 ...r.ins.flatMap((v,i)=>[v,r.outs[i]]),
-r.rain==null?"":r.rain.toFixed(1), r.temp==null?"":r.temp.toFixed(1), memo.join("・")].map(esc).join(","));
+r.rain==null?"":r.rain.toFixed(1), r.temp==null?"":r.temp.toFixed(1), r.weatherStaff||"", memo.join("・")].map(esc).join(","));
 });
 return lines.join("\r\n");
 }
@@ -610,6 +610,11 @@ async function load(){
 const snap=await db.ref('entrance').get();
 const all=snap.exists()?snap.val():{};
 ROWS=Object.keys(all).sort().filter(d=>Array.isArray(all[d])).map(d=>enrich(d,all[d]));
+try{
+const wsnap=await db.ref('entrance_weather').get();
+const wall=wsnap.exists()?wsnap.val():{};
+ROWS.forEach(r=>{ if(typeof wall[r.date]==="string") r.weatherStaff=wall[r.date]; });
+}catch(e){ /* スタッフ天気は任意項目 */ }
 try{ WX=await fetchWeather();}catch(e){ WX={};}
 ROWS.forEach(r=>{ const w=nightWx(WX,r.dt); r.rain=w.rain; r.temp=w.temp; r.code=w.code;});
 computeFactors();
