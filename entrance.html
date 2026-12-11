@@ -81,6 +81,7 @@ a.back { display: inline-block; margin: 12px; font-weight: 800; color: #1d4ed8; 
   </table>
 
   <div id="output-area">
+    <div style="font-size:14px;color:#475569;margin-bottom:8px">「出力」ボタンを押すと、保存後にLINEが開きます。送り先を選んで送信してください。</div>
     <button onclick="copyOutput()">コピー</button><span id="copy-status"></span>
     <div id="output"></div>
   </div>
@@ -308,8 +309,14 @@ async function outputSlot(i) {
 
   statusEl.textContent = '保存中…'; statusEl.style.color = '#555';
   db.ref('entrance/' + selectedDate).set(payload)
-    .then(() => { const t = new Date(); statusEl.textContent = '保存しました ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); statusEl.style.color = '#15803d'; })
-    .catch(e => { statusEl.textContent = '保存失敗: ' + e.message; statusEl.style.color = '#c00'; });
+    .then(() => {
+      const t = new Date();
+      statusEl.textContent = '保存しました ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+      statusEl.style.color = '#15803d';
+      // 保存できたら、報告文を入れた状態でLINEを開く（送り先を選んで送信するだけ）
+      location.href = 'https://line.me/R/share?text=' + encodeURIComponent(text);
+    })
+    .catch(e => { statusEl.textContent = '保存失敗: ' + e.message + '（保存できていないのでLINEは開いていません）'; statusEl.style.color = '#c00'; });
 }
 
 function copyOutput() {
@@ -396,6 +403,7 @@ setInterval(() => {
   renderTarget();
   if (!document.activeElement || document.activeElement.tagName !== 'INPUT') renderTable();
 }, 60000);
+</script>
 <script>window.__surveyPage="entrance";</script>
 <script>
 // ===== スタッフ向け操作感アンケート（期間限定ポップアップ） =====
